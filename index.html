@@ -3,583 +3,975 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TRIGGERXBT Signal Hub</title>
-  
-  <!-- Fonts -->
-  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-  
+  <title>TRIGGERXBT — Trading Journal &amp; Analytics</title>
+
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
   <!-- Chart.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
-  
+
   <!-- jsPDF & jsPDF AutoTable -->
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
-  
+
   <!-- Puter.js -->
   <script src="https://js.puter.com/v2/"></script>
-  
-  <!-- Custom Premium Stylesheet -->
+
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 
   <!-- PASSWORD SCREEN -->
   <div id="passwordScreen">
+    <div class="pw-backdrop"></div>
     <div class="pw-box">
-      <div class="pw-logo">TX</div>
+      <div class="pw-badge">
+        <div class="pw-logo">TX</div>
+        <span class="pw-version">JOURNAL v2.0</span>
+      </div>
       <div class="pw-title">TRIGGERXBT</div>
-      <div class="pw-sub">SIGNAL HUB</div>
-      <input class="pw-input" type="password" id="pwInput" placeholder="ENTER ACCESS PIN" onkeydown="if(event.key==='Enter')checkPw()">
-      <button class="pw-btn" onclick="checkPw()">UNLOCK HUB</button>
+      <div class="pw-sub">PERFORMANCE JOURNAL &amp; ANALYTICS TERMINAL</div>
+      <div class="pw-input-wrap">
+        <input class="pw-input" type="password" id="pwInput" placeholder="Enter access PIN" autocomplete="current-password" onkeydown="if(event.key==='Enter')checkPw()">
+      </div>
+      <button class="pw-btn" onclick="checkPw()">Unlock Terminal</button>
       <div class="pw-error" id="pwError"></div>
-      <div class="pw-change" onclick="openModal('changePwModal')">Change Password</div>
+      <div class="pw-footer">
+        <span class="pw-change" onclick="openModal('changePwModal')">Change PIN</span>
+        <span class="pw-dot">&bull;</span>
+        <span class="pw-secure">Local-First Encrypted Storage</span>
+      </div>
     </div>
   </div>
 
-  <!-- APP -->
+  <!-- MAIN APP -->
   <div id="app">
-    <header>
+    <header class="topbar">
       <div class="header-inner">
-        <div class="logo" onclick="navigate('signal')">
+        <div class="logo" onclick="navigate('dashboard')">
           <div class="logo-icon">TX</div>
           <div>
             <div class="logo-text">TRIGGERXBT</div>
-            <div class="logo-sub">SIGNAL HUB</div>
+            <div class="logo-sub">SIGNALS JOURNAL</div>
           </div>
         </div>
-        <nav class="nav">
-          <button class="nav-btn active" onclick="navigate('signal')">Signal</button>
-          <button class="nav-btn" onclick="navigate('journal')">Journal</button>
-          <button class="nav-btn" onclick="navigate('dashboard')">Dashboard</button>
+
+        <nav class="nav" role="tablist">
+          <button class="nav-btn active" data-page="dashboard" onclick="navigate('dashboard')">
+            <svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+            <span>Dashboard</span>
+          </button>
+          <button class="nav-btn" data-page="journal" onclick="navigate('journal')">
+            <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+            <span>Journal</span>
+          </button>
+          <button class="nav-btn" data-page="reports" onclick="navigate('reports')">
+            <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+            <span>Reports &amp; PNG</span>
+          </button>
         </nav>
+
         <div class="hdr-btns">
-          <!-- Cloud Sync -->
-          <button class="hbtn" onclick="openModal('syncModal')" title="Sync Across Devices">
+          <button class="btn-primary-cta" onclick="openAddTradeModal()" title="Log New Trade">
+            <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+            <span>Log Trade</span>
+          </button>
+
+          <div class="hdr-divider"></div>
+
+          <button class="hbtn" id="syncStatusBtn" onclick="openModal('syncModal')" title="Cloud Sync">
             <svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>
-            <span>Sync</span>
+            <span class="hbtn-lbl">Sync</span>
           </button>
-          <!-- Backup actions -->
-          <button class="hbtn" onclick="exportBackup()" title="Export Backup Data">
+          <button class="hbtn" onclick="exportBackup()" title="Export JSON Backup">
             <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
-            <span>Backup</span>
+            <span class="hbtn-lbl">Backup</span>
           </button>
-          <button class="hbtn import" title="Import Backup Data">
+          <button class="hbtn import" title="Restore JSON Backup">
             <svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></svg>
-            <span>Restore</span>
+            <span class="hbtn-lbl">Restore</span>
             <input type="file" accept=".json" onchange="importBackup(event)">
           </button>
-          <button class="hbtn" onclick="openServers()" title="Server Settings">
-            <svg viewBox="0 0 24 24"><path d="M20 13H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-6c0-.55-.45-1-1-1zM7 19c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM20 3H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1V4c0-.55-.45-1-1-1zM7 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
-            <span>Servers</span>
+          <button class="hbtn" onclick="openSettingsModal()" title="Journal Settings">
+            <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
           </button>
-          <button class="hbtn" onclick="lockApp()" title="Lock Hub">
+          <button class="hbtn" onclick="lockApp()" title="Lock Terminal">
             <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-            <span>Lock</span>
           </button>
         </div>
       </div>
     </header>
 
-    <!-- SIGNAL PAGE -->
-    <div class="page active" id="page-signal">
-      <div class="g2">
-        <!-- Column 1: Core Composer & Broadcast (Simplified Left Panel) -->
-        <div>
-          <!-- Message Editor Card -->
-          <div class="card">
-            <div class="card-title">
-              <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg> Compose Signal Message
-            </div>
-            <textarea id="signalMessage" style="min-height: 240px; font-family:var(--font-mono); font-size:13px; line-height:1.6;" placeholder="Write your signal message details here..."></textarea>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px">
-              <button class="upd-btn" onclick="resetToTemplate()">Reset to Template</button>
-              <div class="format-toggle" style="margin:0; padding:2px">
-                <button class="format-btn active" data-format="embed" onclick="setFormat('embed')">DISCORD EMBED</button>
-                <button class="format-btn" data-format="text" onclick="setFormat('text')">PLAIN TEXT</button>
-              </div>
-            </div>
-          </div>
+    <main class="main-wrap">
 
-          <!-- Screenshot Card -->
-          <div class="card">
-            <div class="card-title">
-              <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg> Attach Chart Screenshot
-            </div>
-            <div class="ss-zone" id="ssZone">
-              <input type="file" id="ssInput" accept="image/*" onchange="onSS(this)">
-              <div class="ss-lbl" id="ssLbl">Tap or drag to upload chart image</div>
-              <img id="ssImg" class="ss-preview">
-              <button class="ss-remove" id="ssRm" onclick="rmSS(event)">Remove Screenshot</button>
-            </div>
+      <!-- DASHBOARD PAGE -->
+      <section class="page active" id="page-dashboard">
+        <div class="page-hdr">
+          <div>
+            <h1 class="page-title">Performance Overview</h1>
+            <p class="page-subtitle">Realized R-multiples, win consistency, equity curve, and setup attribution</p>
           </div>
-
-          <!-- Send To Card -->
-          <div class="card">
-            <div class="card-title">
-              <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg> Broadcast Targets
+          <div class="hdr-controls">
+            <div class="month-sel">
+              <label for="dashMonth">Period</label>
+              <select id="dashMonth" onchange="renderDashboard()"></select>
             </div>
-            <div class="sv-list" id="serverList">
-              <div class="no-webhooks">No servers added. Click Servers in the header to add webhooks.</div>
-            </div>
+            <button class="hbtn accent-amber" onclick="openReportsForMonth('dashMonth')">
+              <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+              <span>Share PNG / PDF</span>
+            </button>
           </div>
-          
-          <button class="send-btn" id="sendBtn" onclick="sendSignal()" style="margin-top: 10px;">
-            <svg style="width:20px;height:20px;fill:currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-            SEND SIGNAL NOW
-          </button>
         </div>
 
-        <!-- Column 2: Advanced Helpers & Loggers (Optional Right Panel) -->
-        <div>
-          <!-- Auto-Log to Journal Card (Collapsible by default) -->
-          <div class="card">
-            <div class="card-title" style="margin-bottom:0px; display:flex; align-items:center;">
-              <input type="checkbox" id="logToJournal" style="width:auto; margin-right:8px; display:inline-block; vertical-align:middle; cursor:pointer">
-              <label style="display:inline-block; margin:0; cursor:pointer" for="logToJournal">Auto-Log to Trade Journal</label>
+        <!-- Primary KPI Strip -->
+        <div class="kpi-grid">
+          <div class="kpi-card highlight-green" id="kpiNetRRCard">
+            <div class="kpi-top">
+              <span class="kpi-lbl">Net Return (R)</span>
+              <span class="kpi-pill" id="dNetPctBadge">+0.00%</span>
             </div>
-            <div id="journalInputs" style="display:none; margin-top:16px; border-top:1px solid var(--border); padding-top:16px">
-              <div class="g2">
-                <div class="field">
-                  <label>Entry Price</label>
-                  <input type="number" id="entry" placeholder="0.00" step="any" oninput="recalc()">
-                </div>
-                <div class="field">
-                  <label>Stop Loss</label>
-                  <input type="number" id="sl" placeholder="0.00" step="any" oninput="recalc()">
-                </div>
+            <div class="kpi-val mono" id="dTotalRR">0.00R</div>
+            <div class="kpi-sub" id="dAvgRRSub">Expectancy: 0.00R / trade</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-lbl">Win Rate</span>
+              <span class="kpi-pill muted" id="dRecordBadge">0W - 0L - 0BE</span>
+            </div>
+            <div class="kpi-val mono" id="dWinRate">0%</div>
+            <div class="kpi-sub" id="dClosedSub">0 closed &bull; 0 open</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-lbl">Profit Factor</span>
+              <span class="kpi-pill muted" id="dStreakBadge">Streak: -</span>
+            </div>
+            <div class="kpi-val mono" id="dProfitFactor">0.00</div>
+            <div class="kpi-sub" id="dAvgWLSub">Avg Win: 0R &bull; Avg Loss: 0R</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-lbl">Max Drawdown</span>
+              <span class="kpi-pill muted" id="dBestPairBadge">Top: -</span>
+            </div>
+            <div class="kpi-val mono neg" id="dMaxDD">0.00R</div>
+            <div class="kpi-sub" id="dBestTradeSub">Best trade: -</div>
+          </div>
+        </div>
+
+        <!-- Secondary Stats Row -->
+        <div class="mini-stats-row">
+          <div class="mini-stat"><span class="mini-k">Total Trades</span><span class="mini-v mono" id="dTotal">0</span></div>
+          <div class="mini-stat"><span class="mini-k">Wins</span><span class="mini-v mono pos" id="dWins">0</span></div>
+          <div class="mini-stat"><span class="mini-k">Losses</span><span class="mini-v mono neg" id="dLosses">0</span></div>
+          <div class="mini-stat"><span class="mini-k">Breakeven</span><span class="mini-v mono warn" id="dBE">0</span></div>
+          <div class="mini-stat"><span class="mini-k">Open</span><span class="mini-v mono info" id="dOpen">0</span></div>
+          <div class="mini-stat"><span class="mini-k">Net Gain %</span><span class="mini-v mono" id="dNetPct">0.00%</span></div>
+          <div class="mini-stat"><span class="mini-k">Avg Rating</span><span class="mini-v mono warn" id="dAvgRating">-</span></div>
+        </div>
+
+        <!-- Equity Curve + Outcome Donut -->
+        <div class="charts-row-main">
+          <div class="card chart-panel">
+            <div class="panel-hdr">
+              <div>
+                <div class="panel-title">Cumulative Equity Curve</div>
+                <div class="panel-sub">Chronological R-multiple progression across closed trades</div>
               </div>
-              <label style="margin-bottom:8px">Take Profits</label>
-              <div class="tp-row">
+              <div class="segmented-sm" id="equityModeToggle">
+                <button class="seg-btn active" onclick="setEquityMode('rr', this)">R-Multiples</button>
+                <button class="seg-btn" onclick="setEquityMode('pct', this)">Gain %</button>
+              </div>
+            </div>
+            <div class="chart-box-lg">
+              <canvas id="chartEquity"></canvas>
+            </div>
+          </div>
+
+          <div class="card chart-panel">
+            <div class="panel-hdr">
+              <div>
+                <div class="panel-title">Outcome Split</div>
+                <div class="panel-sub">Distribution across logged positions</div>
+              </div>
+            </div>
+            <div class="chart-box-lg">
+              <canvas id="chartWL"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Per-Trade RR + Attribution Breakdown -->
+        <div class="charts-row-sec">
+          <div class="card chart-panel">
+            <div class="panel-hdr">
+              <div>
+                <div class="panel-title">Recent Trade Returns</div>
+                <div class="panel-sub">Last 18 trades with realized or logged R</div>
+              </div>
+            </div>
+            <div class="chart-box-md">
+              <canvas id="chartRR"></canvas>
+            </div>
+          </div>
+
+          <div class="card chart-panel">
+            <div class="panel-hdr">
+              <div>
+                <div class="panel-title">Edge Attribution</div>
+                <div class="panel-sub">Performance segmented by dimension</div>
+              </div>
+              <div class="segmented-sm" id="attrTabToggle">
+                <button class="seg-btn active" onclick="setAttrTab('pair', this)">Pair</button>
+                <button class="seg-btn" onclick="setAttrTab('setup', this)">Setup</button>
+                <button class="seg-btn" onclick="setAttrTab('session', this)">Session</button>
+                <button class="seg-btn" onclick="setAttrTab('dir', this)">Dir</button>
+              </div>
+            </div>
+            <div id="attrList" class="attr-list"></div>
+          </div>
+        </div>
+
+        <!-- Active Open Positions -->
+        <div class="card">
+          <div class="panel-hdr">
+            <div>
+              <div class="panel-title">Active Open Positions</div>
+              <div class="panel-sub">Positions currently marked as OPEN across your journal</div>
+            </div>
+            <button class="hbtn" onclick="openAddTradeModal()">+ New Position</button>
+          </div>
+          <div id="activeTrades" class="open-grid">
+            <div class="no-data">No open positions active.</div>
+          </div>
+        </div>
+
+        <!-- Monthly PnL Calendar Heatmap -->
+        <div class="card">
+          <div class="panel-hdr">
+            <div>
+              <div class="panel-title">Monthly PnL Calendar Heatmap</div>
+              <div class="panel-sub" id="calSubtitle">Daily Net R, Gain %, and trade activity &bull; Click any day to inspect trades</div>
+            </div>
+            <div class="cal-legend">
+              <span class="cal-leg-item"><i class="dot pos"></i>Profit</span>
+              <span class="cal-leg-item"><i class="dot neg"></i>Loss</span>
+              <span class="cal-leg-item"><i class="dot warn"></i>Breakeven / Open</span>
+            </div>
+          </div>
+          <div id="pnlCalendar" class="pnl-calendar-wrap"></div>
+        </div>
+      </section>
+
+      <!-- JOURNAL PAGE -->
+      <section class="page" id="page-journal">
+        <div class="page-hdr">
+          <div>
+            <h1 class="page-title">Trade Journal</h1>
+            <p class="page-subtitle">Filter, inspect, edit, and audit every execution in detail</p>
+          </div>
+          <div class="hdr-controls">
+            <button class="hbtn" onclick="syncPeriodAndExportCSV()">
+              <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+              <span>Export CSV</span>
+            </button>
+            <button class="hbtn accent-amber" onclick="syncPeriodAndExportPDF()">
+              <svg viewBox="0 0 24 24"><path d="M20 2H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z"/></svg>
+              <span>Export PDF</span>
+            </button>
+            <button class="hbtn accent-emerald" onclick="openReportsForMonth('monthFilter')">
+              <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+              <span>Share PNG</span>
+            </button>
+            <button class="btn-primary-cta" onclick="openAddTradeModal()">
+              <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+              <span>Add Trade</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="journal-toolbar card">
+          <div class="toolbar-top">
+            <div class="jfilters">
+              <button class="fbtn active" onclick="setFilter(this,'ALL')">All</button>
+              <button class="fbtn" onclick="setFilter(this,'OPEN')">Open</button>
+              <button class="fbtn" onclick="setFilter(this,'WIN')">Wins</button>
+              <button class="fbtn" onclick="setFilter(this,'LOSS')">Losses</button>
+              <button class="fbtn" onclick="setFilter(this,'BE')">Breakeven</button>
+            </div>
+
+            <div class="toolbar-selects">
+              <div class="search-wrap">
+                <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                <input type="text" id="jSearch" placeholder="Search pair, setup, notes, tags..." oninput="renderJournal()">
+              </div>
+              <select id="jDirFilter" onchange="renderJournal()" title="Filter Direction">
+                <option value="ALL">All Dirs</option>
+                <option value="LONG">LONG</option>
+                <option value="SHORT">SHORT</option>
+              </select>
+              <select id="jSessionFilter" onchange="renderJournal()" title="Filter Session">
+                <option value="ALL">All Sessions</option>
+                <option value="London">London</option>
+                <option value="New York">New York</option>
+                <option value="Asia">Asia</option>
+                <option value="Overlap">Overlap</option>
+                <option value="Crypto 24/7">Crypto 24/7</option>
+              </select>
+              <div class="month-sel">
+                <label for="monthFilter">Period</label>
+                <select id="monthFilter" onchange="renderJournal()"></select>
+              </div>
+            </div>
+          </div>
+          <div class="journal-summary-strip" id="journalSummaryStrip"></div>
+        </div>
+
+        <div class="card table-card">
+          <div class="tbl-wrap">
+            <table class="trade-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Date</th>
+                  <th>Pair</th>
+                  <th>Dir</th>
+                  <th>Session / TF</th>
+                  <th>Setup</th>
+                  <th>Entry / SL</th>
+                  <th>Targets (TPs)</th>
+                  <th>Risk</th>
+                  <th>Net RR</th>
+                  <th>Gain %</th>
+                  <th>Rating</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="journalBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- REPORTS & PNG STUDIO PAGE -->
+      <section class="page" id="page-reports">
+        <div class="page-hdr">
+          <div>
+            <h1 class="page-title">Monthly Reports &amp; PNG Studio</h1>
+            <p class="page-subtitle">Generate your full landscape PDF ledger and aesthetic social performance card</p>
+          </div>
+          <div class="hdr-controls">
+            <div class="month-sel">
+              <label for="reportMonth">Report Period</label>
+              <select id="reportMonth" onchange="renderReportStudio()"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="reports-layout">
+          <!-- Controls Column -->
+          <div class="card reports-controls">
+            <div class="panel-hdr" style="margin-bottom:14px;">
+              <div>
+                <div class="panel-title">Export Actions</div>
+                <div class="panel-sub">Download monthly deliverables</div>
+              </div>
+            </div>
+
+            <div class="export-action-stack">
+              <button class="btn-export-png" onclick="downloadPerformancePNG()">
+                <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
                 <div>
-                  <label>TP 1</label>
-                  <input type="number" id="tp1" placeholder="0.00" step="any" oninput="recalc()">
+                  <div class="exp-btn-title">Download Performance PNG</div>
+                  <div class="exp-btn-sub">High-DPI aesthetic card for X, Discord &amp; IG</div>
                 </div>
-                <button class="tbd-btn" id="tbd1" onclick="toggleTBD(1)">TBD</button>
-              </div>
-              <div class="tp-row">
+              </button>
+
+              <button class="btn-export-pdf" onclick="exportPDF('reportMonth')">
+                <svg viewBox="0 0 24 24"><path d="M20 2H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z"/></svg>
                 <div>
-                  <label>TP 2</label>
-                  <input type="number" id="tp2" placeholder="0.00" step="any" oninput="recalc()">
+                  <div class="exp-btn-title">Download Full Journal PDF</div>
+                  <div class="exp-btn-sub">A4 landscape ledger with KPIs &amp; all trades</div>
                 </div>
-                <button class="tbd-btn" id="tbd2" onclick="toggleTBD(2)">TBD</button>
-              </div>
-              <div class="tp-row">
+              </button>
+
+              <button class="btn-export-csv" onclick="exportCSV('reportMonth')">
+                <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
                 <div>
-                  <label>TP 3</label>
-                  <input type="number" id="tp3" placeholder="0.00" step="any" oninput="recalc()">
+                  <div class="exp-btn-title">Export CSV Spreadsheet</div>
+                  <div class="exp-btn-sub">Excel &amp; Google Sheets compatible trade log</div>
                 </div>
-                <button class="tbd-btn" id="tbd3" onclick="toggleTBD(3)">TBD</button>
+              </button>
+            </div>
+
+            <div class="divider-line"></div>
+
+            <div class="panel-title" style="font-size:13px; margin-bottom:12px;">PNG Card Customization</div>
+
+            <div class="field">
+              <label>Trader Handle / Brand</label>
+              <input type="text" id="pngHandle" value="TRIGGERXBT" oninput="onPngSettingChange()">
+            </div>
+
+            <div class="field">
+              <label>Card Tagline / Subtitle</label>
+              <input type="text" id="pngTagline" value="MONTHLY PERFORMANCE RECAP" oninput="onPngSettingChange()">
+            </div>
+
+            <div class="field">
+              <label>Layout Format</label>
+              <div class="segmented-grid" id="pngAspectGrp">
+                <button class="seg-btn active" data-val="wide" onclick="setPngOption('aspect', 'wide', this)">16:9 Wide (X / Discord)</button>
+                <button class="seg-btn" data-val="portrait" onclick="setPngOption('aspect', 'portrait', this)">4:5 Card (IG / Mobile)</button>
               </div>
-              <div class="rr-row">
-                <div class="rr-box">
-                  <div class="rr-lbl">RR TP1</div>
-                  <div class="rr-val" id="rr1">-</div>
-                </div>
-                <div class="rr-box">
-                  <div class="rr-lbl">RR TP2</div>
-                  <div class="rr-val" id="rr2">-</div>
-                </div>
-                <div class="rr-box">
-                  <div class="rr-lbl">RR TP3</div>
-                  <div class="rr-val" id="rr3">-</div>
-                </div>
+            </div>
+
+            <div class="field">
+              <label>Accent Theme</label>
+              <div class="segmented-grid-3" id="pngThemeGrp">
+                <button class="seg-btn active" data-val="emerald" onclick="setPngOption('theme', 'emerald', this)">Emerald</button>
+                <button class="seg-btn" data-val="gold" onclick="setPngOption('theme', 'gold', this)">Gold</button>
+                <button class="seg-btn" data-val="cyan" onclick="setPngOption('theme', 'cyan', this)">Cyan</button>
               </div>
             </div>
+
+            <div class="toggle-list">
+              <label class="toggle-row">
+                <span>Show Net % Gain</span>
+                <input type="checkbox" id="pngShowPct" checked onchange="onPngSettingChange()">
+              </label>
+              <label class="toggle-row">
+                <span>Show Equity Curve Chart</span>
+                <input type="checkbox" id="pngShowCurve" checked onchange="onPngSettingChange()">
+              </label>
+              <label class="toggle-row">
+                <span>Show Trade Count &amp; W/L Record</span>
+                <input type="checkbox" id="pngShowCount" checked onchange="onPngSettingChange()">
+              </label>
+              <label class="toggle-row">
+                <span>Show Max Drawdown</span>
+                <input type="checkbox" id="pngShowDD" checked onchange="onPngSettingChange()">
+              </label>
+              <label class="toggle-row">
+                <span>Show Mini Calendar Heatmap</span>
+                <input type="checkbox" id="pngShowCalendar" checked onchange="onPngSettingChange()">
+              </label>
+              <label class="toggle-row">
+                <span>Show Top 3 Trades Strip</span>
+                <input type="checkbox" id="pngShowTop3" onchange="onPngSettingChange()">
+              </label>
+              <label class="toggle-row">
+                <span>Show Top Pair &amp; Best Setup</span>
+                <input type="checkbox" id="pngShowTop" checked onchange="onPngSettingChange()">
+              </label>
+            </div>
           </div>
 
-          <!-- Template Pre-fills Card (To speed up writing text) -->
-          <div class="card">
-            <div class="card-title">
-              <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H7c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.04-.42 1.99-1.07 2.75z"/></svg> Template Quick-Fill Helpers
+          <!-- Live PNG Canvas Preview -->
+          <div class="card png-preview-card">
+            <div class="panel-hdr" style="margin-bottom:14px;">
+              <div>
+                <div class="panel-title">Live PNG Card Preview</div>
+                <div class="panel-sub" id="pngResolutionLabel">1600 &times; 900 px &bull; Ready to share</div>
+              </div>
+              <button class="hbtn accent-emerald" onclick="downloadPerformancePNG()">Download PNG</button>
             </div>
-            
-            <label>Direction</label>
-            <div class="dir-grp" style="margin-bottom:12px">
-              <button class="dir-btn long" onclick="setDir('LONG')" style="font-size:14px; padding:10px;">LONG</button>
-              <button class="dir-btn short" onclick="setDir('SHORT')" style="font-size:14px; padding:10px;">SHORT</button>
+            <div class="png-canvas-wrap">
+              <canvas id="perfCardCanvas"></canvas>
             </div>
-            
-            <label>Trading Pair</label>
-            <div class="pills">
-              <div class="pill active" onclick="setPair(this,'XAUUSD')">XAUUSD</div>
-              <div class="pill" onclick="setPair(this,'BTCUSDT')">BTCUSDT</div>
-              <div class="pill" onclick="setPair(this,'ETHUSDT')">ETHUSDT</div>
-              <div class="pill" onclick="setPair(this,'SOLUSDT')">SOLUSDT</div>
-              <div class="pill" onclick="setPair(this,'EURUSD')">EURUSD</div>
-              <div class="pill" onclick="setPair(this,'NAS100')">NAS100</div>
-              <div class="pill" onclick="setPair(this,'US30')">US30</div>
-              <div class="pill" onclick="setPair(this,'XAGUSD')">XAGUSD</div>
-            </div>
-            <div class="field" style="margin-bottom:12px">
-              <input type="text" id="customPair" placeholder="Custom Pair (e.g. BNBUSDT)" oninput="onCustomPair(this.value)" style="text-transform:uppercase; padding:8px 12px; font-size:12px">
-            </div>
-            
-            <label>Risk Size</label>
-            <div class="risk-grp">
-              <button class="risk-btn active" onclick="setRisk(this,'0.25R')">0.25R</button>
-              <button class="risk-btn" onclick="setRisk(this,'0.5R')">0.5R</button>
-              <button class="risk-btn" onclick="setRisk(this,'1R')">1R</button>
-              <button class="risk-btn" onclick="setRisk(this,'2R')">2R</button>
-            </div>
-          </div>
-          
-          <!-- Live Preview Card -->
-          <div class="card">
-            <div class="card-title">
-              <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg> Live Discord Preview
-            </div>
-            <div class="preview-box" id="previewBox">Write signal message details...</div>
           </div>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <!-- JOURNAL PAGE -->
-    <div class="page" id="page-journal">
-      <div class="page-hdr">
-        <div class="page-title">
-          <svg style="width:24px;height:24px;fill:currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg> Trade Journal
-        </div>
-        <div style="display:flex; align-items:center; gap:12px">
-          <button class="hbtn" style="border-color:var(--gold); color:var(--gold);" onclick="exportPDF()">
-            <svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M20 2H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm12 4V8h-2v2h2zm0 2h-2v2h2v-2z"/></svg> Export PDF
-          </button>
-          <button class="hbtn" style="border-color:var(--green); color:var(--green);" onclick="openAddManualTrade()">
-            <svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg> Add Trade
-          </button>
-          <div class="month-sel">
-            <label style="margin:0">Month:</label>
-            <select id="monthFilter" onchange="renderJournal()"></select>
-          </div>
-        </div>
-      </div>
-      <div class="jfilters">
-        <button class="fbtn active" onclick="setFilter(this,'ALL')">All Trades</button>
-        <button class="fbtn" onclick="setFilter(this,'OPEN')">Open Trades</button>
-        <button class="fbtn" onclick="setFilter(this,'WIN')">Wins</button>
-        <button class="fbtn" onclick="setFilter(this,'LOSS')">Losses</button>
-        <button class="fbtn" onclick="setFilter(this,'BE')">Breakeven</button>
-      </div>
-      <div class="card" style="padding:0; overflow:hidden;">
-        <div class="tbl-wrap">
-          <table class="trade-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Date</th>
-                <th>Pair</th>
-                <th>Dir</th>
-                <th>Entry</th>
-                <th>SL</th>
-                <th>TP1</th>
-                <th>TP2</th>
-                <th>TP3</th>
-                <th>Risk</th>
-                <th>RR Logged</th>
-                <th>Gain (%)</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="journalBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- DASHBOARD PAGE -->
-    <div class="page" id="page-dashboard">
-      <div class="page-hdr">
-        <div class="page-title">
-          <svg style="width:24px;height:24px;fill:currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg> Performance Analytics
-        </div>
-        <div class="month-sel">
-          <label style="margin:0">Month:</label>
-          <select id="dashMonth" onchange="renderDashboard()"></select>
-        </div>
-      </div>
-      
-      <!-- Metrics Grid -->
-      <div class="stats-grid">
-        <div class="stat-card blue">
-          <div class="stat-lbl">Total Trades</div>
-          <div class="stat-val" id="dTotal">0</div>
-        </div>
-        <div class="stat-card green">
-          <div class="stat-lbl">Win Rate</div>
-          <div class="stat-val g" id="dWinRate">0%</div>
-        </div>
-        <div class="stat-card gold">
-          <div class="stat-lbl">Total RR</div>
-          <div class="stat-val gold" id="dTotalRR">0R</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-lbl">Avg RR / Trade</div>
-          <div class="stat-val" id="dAvgRR">0R</div>
-        </div>
-        <div class="stat-card green">
-          <div class="stat-lbl">Wins</div>
-          <div class="stat-val g" id="dWins">0</div>
-        </div>
-        <div class="stat-card red">
-          <div class="stat-lbl">Losses</div>
-          <div class="stat-val r" id="dLosses">0</div>
-        </div>
-        <div class="stat-card gold">
-          <div class="stat-lbl">Breakeven</div>
-          <div class="stat-val" id="dBE">0</div>
-        </div>
-        <div class="stat-card blue">
-          <div class="stat-lbl">Active Open</div>
-          <div class="stat-val" id="dOpen">0</div>
-        </div>
-      </div>
-      
-      <!-- Charts Block -->
-      <div class="charts-grid">
-        <div class="chart-card">
-          <div class="chart-lbl">
-            <svg viewBox="0 0 24 24"><path d="M11 2v20c-5.07-.5-9-4.79-9-10s3.93-9.5 9-10zm2 0v8.5l8.5 8.5c-.75 1.5-2.02 2.75-3.5 3.5L13 14v8c5.07-.5 9-4.79 9-10s-3.93-9.5-9-10z"/></svg> Win / Loss Distribution
-          </div>
-          <div style="height: 220px; position: relative;">
-            <canvas id="chartWL"></canvas>
-          </div>
-        </div>
-        <div class="chart-card">
-          <div class="chart-lbl">
-            <svg viewBox="0 0 24 24"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg> RR Return Per Trade
-          </div>
-          <div style="height: 220px; position: relative;">
-            <canvas id="chartRR"></canvas>
-          </div>
-        </div>
-      </div>
-      
-      <!-- Active Open Trades Checklist -->
-      <div class="card">
-        <div class="card-title">
-          <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg> Open Market Positions
-        </div>
-        <div id="activeTrades">
-          <div class="no-data">No open positions logged.</div>
-        </div>
-      </div>
-    </div>
+    </main>
   </div>
 
-  <!-- CLOUD SYNC SETTINGS MODAL -->
+  <!-- CLOUD SYNC MODAL -->
   <div class="modal-overlay" id="syncModal">
     <div class="modal" style="max-width: 440px;">
       <div class="mhdr">
-        <div class="mtitle">Cloud Sync Settings</div>
+        <div class="mtitle">Cloud Sync (Puter Edge)</div>
         <button class="mclose" onclick="closeModal('syncModal')" title="Close">
           <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
         </button>
       </div>
-      <p style="font-size:12px; color:var(--text-muted); margin-bottom:16px; line-height:1.6">
-        Link multiple devices (laptop, PC, phone) to share the same trade journals and webhook configurations automatically using Puter's secure edge cloud database.
+      <p class="modal-desc">
+        Synchronize your entire trade journal, chart links, and settings across desktop and mobile via your Puter account. Existing cloud data (`txbt_data`) is preserved automatically.
       </p>
-      
-      <!-- Puter Connection State Container -->
-      <div id="puterSyncContainer" style="padding: 10px 0;">
-        <div style="text-align: center; padding: 20px 0; color: var(--text-muted);">
-          Initializing Puter Cloud...
-        </div>
+      <div id="puterSyncContainer">
+        <div class="empty-muted">Initializing Puter Cloud...</div>
       </div>
     </div>
   </div>
 
-  <!-- SERVERS SETTINGS MODAL -->
-  <div class="modal-overlay" id="serversModal">
-    <div class="modal">
-      <div class="mhdr">
-        <div class="mtitle">Servers Settings</div>
-        <button class="mclose" onclick="closeModal('serversModal')" title="Close">
-          <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-        </button>
-      </div>
-      <p style="font-size:12px; color:var(--text-muted); margin-bottom:16px; line-height:1.8">
-        <strong style="color:var(--text)">Webhook:</strong> Discord Channel Settings > Integrations > Webhooks > Create/Copy URL<br>
-        <strong style="color:var(--text)">Role ID:</strong> Discord Settings > Roles > Right-click Role > Copy ID (forces tag)
-      </p>
-      <div id="webhookEntries"></div>
-      <button class="add-btn" onclick="addWebhook()">+ Add Webhook Destination</button>
-      <button class="save-btn" onclick="saveServers()">SAVE CONFIGURATION</button>
-    </div>
-  </div>
-
-  <!-- ADD MANUAL TRADE ENTRY MODAL -->
+  <!-- ADVANCED ADD / EDIT TRADE MODAL -->
   <div class="modal-overlay" id="addTradeModal">
-    <div class="modal" style="max-width: 520px;">
+    <div class="modal modal-xl">
       <div class="mhdr">
-        <div class="mtitle">Log Trade Manually</div>
+        <div>
+          <div class="mtitle" id="tradeModalTitle">Log New Trade</div>
+          <div class="m-sub">Advanced execution, risk, confluence &amp; psychology tracking</div>
+        </div>
         <button class="mclose" onclick="closeModal('addTradeModal')" title="Close">
           <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
         </button>
       </div>
-      <div class="g2">
-        <div class="field">
-          <label>Date</label>
-          <input type="date" id="mDate">
+
+      <input type="hidden" id="editTradeId" value="">
+
+      <div class="trade-form-sections">
+
+        <!-- Section 1: Instrument & Context -->
+        <div class="form-section">
+          <div class="section-hdr"><span>01</span> Market &amp; Context</div>
+
+          <div class="field">
+            <label>Quick Pair Select</label>
+            <div class="chip-grid" id="pairPresetChips">
+              <button type="button" class="chip active" onclick="pickPairChip(this, 'XAUUSD')">XAUUSD</button>
+              <button type="button" class="chip" onclick="pickPairChip(this, 'BTCUSDT')">BTCUSDT</button>
+              <button type="button" class="chip" onclick="pickPairChip(this, 'ETHUSDT')">ETHUSDT</button>
+              <button type="button" class="chip" onclick="pickPairChip(this, 'SOLUSDT')">SOLUSDT</button>
+              <button type="button" class="chip" onclick="pickPairChip(this, 'EURUSD')">EURUSD</button>
+              <button type="button" class="chip" onclick="pickPairChip(this, 'GBPUSD')">GBPUSD</button>
+              <button type="button" class="chip" onclick="pickPairChip(this, 'NAS100')">NAS100</button>
+              <button type="button" class="chip" onclick="pickPairChip(this, 'US30')">US30</button>
+              <button type="button" class="chip" onclick="pickPairChip(this, 'XAGUSD')">XAGUSD</button>
+            </div>
+          </div>
+
+          <div class="g4">
+            <div class="field">
+              <label>Pair / Symbol *</label>
+              <input type="text" id="mPair" value="XAUUSD" placeholder="e.g. BTCUSDT" oninput="onManualPairType(this.value)" style="text-transform:uppercase">
+            </div>
+            <div class="field">
+              <label>Direction *</label>
+              <div class="dir-toggle">
+                <button type="button" class="dir-pill long active" id="mDirLong" onclick="setFormDir('LONG')">LONG</button>
+                <button type="button" class="dir-pill short" id="mDirShort" onclick="setFormDir('SHORT')">SHORT</button>
+              </div>
+              <input type="hidden" id="mDir" value="LONG">
+            </div>
+            <div class="field">
+              <label>Entry Date &amp; Time *</label>
+              <input type="datetime-local" id="mDate">
+            </div>
+            <div class="field">
+              <label>Exit Date &amp; Time</label>
+              <input type="datetime-local" id="mExitDate">
+            </div>
+          </div>
+
+          <div class="g4">
+            <div class="field">
+              <label>Market Session</label>
+              <select id="mSession">
+                <option value="New York">New York</option>
+                <option value="London">London</option>
+                <option value="Overlap">London / NY Overlap</option>
+                <option value="Asia">Asia</option>
+                <option value="Crypto 24/7">Crypto 24/7</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Timeframe</label>
+              <select id="mTimeframe">
+                <option value="1m">1m</option>
+                <option value="5m">5m</option>
+                <option value="15m" selected>15m</option>
+                <option value="30m">30m</option>
+                <option value="1H">1H</option>
+                <option value="4H">4H</option>
+                <option value="1D">1D</option>
+                <option value="1W">1W</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Order Type</label>
+              <select id="mOrderType">
+                <option value="Market">Market</option>
+                <option value="Limit">Limit</option>
+                <option value="Stop">Stop</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Market Condition</label>
+              <select id="mCondition">
+                <option value="Trending">Trending</option>
+                <option value="Ranging">Ranging</option>
+                <option value="High Volatility">High Volatility / News</option>
+                <option value="Breakout">Breakout</option>
+              </select>
+            </div>
+          </div>
         </div>
-        <div class="field">
-          <label>Pair</label>
-          <input type="text" id="mPair" value="XAUUSD" placeholder="e.g. BTCUSDT" style="text-transform:uppercase">
+
+        <!-- Section 2: Price Levels, Multi-TP & Risk Engine -->
+        <div class="form-section">
+          <div class="section-hdr">
+            <span>02</span> Execution, Partial Take-Profits &amp; Risk Engine
+            <div class="live-rr-pill" id="liveFormRRPreview">Planned RR: -</div>
+          </div>
+
+          <div class="g4">
+            <div class="field">
+              <label>Entry Price *</label>
+              <input type="number" id="mEntry" placeholder="0.00" step="any" oninput="recalcFormMetrics()">
+            </div>
+            <div class="field">
+              <label>Stop Loss</label>
+              <input type="number" id="mSL" placeholder="0.00" step="any" oninput="recalcFormMetrics()">
+            </div>
+            <div class="field">
+              <label>Final Exit Price</label>
+              <input type="number" id="mExitPrice" placeholder="Optional" step="any" oninput="recalcFormMetrics()">
+            </div>
+            <div class="field">
+              <label>Risk Unit (R or %)</label>
+              <div class="risk-input-combo">
+                <input type="text" id="mRisk" value="1R" placeholder="e.g. 0.5R, 1R, 1%" oninput="recalcFormMetrics()">
+                <div class="risk-mini-pills">
+                  <button type="button" onclick="setFormRisk('0.25R')">0.25R</button>
+                  <button type="button" onclick="setFormRisk('0.5R')">0.5R</button>
+                  <button type="button" onclick="setFormRisk('1R')">1R</button>
+                  <button type="button" onclick="setFormRisk('2R')">2R</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Partial Take Profits Grid -->
+          <div class="tp-table-wrap">
+            <div class="tp-table-hdr">
+              <span>Target</span>
+              <span>Target Price</span>
+              <span>Allocation %</span>
+              <span>Status</span>
+              <span>Planned RR</span>
+            </div>
+            <div class="tp-grid-row">
+              <span class="tp-tag">TP 1</span>
+              <input type="number" id="mTP1" placeholder="0.00" step="any" oninput="recalcFormMetrics()">
+              <input type="number" id="mTP1Alloc" placeholder="e.g. 50" min="0" max="100" step="any" oninput="recalcFormMetrics()">
+              <label class="tp-hit-chk"><input type="checkbox" id="mTP1Hit" onchange="recalcFormMetrics()"> <span>Hit</span></label>
+              <span class="tp-rr-out mono" id="mTP1RR">-</span>
+            </div>
+            <div class="tp-grid-row">
+              <span class="tp-tag">TP 2</span>
+              <input type="number" id="mTP2" placeholder="0.00" step="any" oninput="recalcFormMetrics()">
+              <input type="number" id="mTP2Alloc" placeholder="e.g. 30" min="0" max="100" step="any" oninput="recalcFormMetrics()">
+              <label class="tp-hit-chk"><input type="checkbox" id="mTP2Hit" onchange="recalcFormMetrics()"> <span>Hit</span></label>
+              <span class="tp-rr-out mono" id="mTP2RR">-</span>
+            </div>
+            <div class="tp-grid-row">
+              <span class="tp-tag">TP 3</span>
+              <input type="number" id="mTP3" placeholder="0.00" step="any" oninput="recalcFormMetrics()">
+              <input type="number" id="mTP3Alloc" placeholder="e.g. 20" min="0" max="100" step="any" oninput="recalcFormMetrics()">
+              <label class="tp-hit-chk"><input type="checkbox" id="mTP3Hit" onchange="recalcFormMetrics()"> <span>Hit</span></label>
+              <span class="tp-rr-out mono" id="mTP3RR">-</span>
+            </div>
+          </div>
+
+          <div class="g5" style="margin-top:12px;">
+            <div class="field">
+              <label>Outcome Status</label>
+              <select id="mStatus" onchange="syncResultFromStatus()">
+                <option value="OPEN">OPEN</option>
+                <option value="WIN">WIN</option>
+                <option value="LOSS">LOSS</option>
+                <option value="BE">BREAKEVEN</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Execution Result</label>
+              <select id="mResult" onchange="syncStatusFromResult()">
+                <option value="RUNNING">RUNNING</option>
+                <option value="TP1 HIT">TP1 HIT</option>
+                <option value="TP2 HIT">TP2 HIT</option>
+                <option value="TP3 HIT">TP3 HIT</option>
+                <option value="PARTIAL WIN">PARTIAL WIN</option>
+                <option value="FULL TP">FULL TP</option>
+                <option value="SL HIT">SL HIT</option>
+                <option value="TRAILED SL">TRAILED SL</option>
+                <option value="BREAKEVEN">BREAKEVEN</option>
+                <option value="CLOSED">MANUAL CLOSE</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Net RR Achieved</label>
+              <input type="number" id="mRR" placeholder="Auto or manual" step="any">
+            </div>
+            <div class="field">
+              <label>Fees / Slippage (%)</label>
+              <input type="number" id="mFees" placeholder="e.g. 0.08" step="any">
+            </div>
+            <div class="field">
+              <label>Net Gain / PnL (%)</label>
+              <input type="text" id="mPnL" placeholder="e.g. +2.45 or -1.0">
+            </div>
+          </div>
         </div>
+
+        <!-- Section 3: Strategy, Confluences & Psychology -->
+        <div class="form-section">
+          <div class="section-hdr"><span>03</span> Setup, Confluences &amp; Psychology</div>
+
+          <div class="g2">
+            <div class="field">
+              <label>Setup / Strategy</label>
+              <div class="chip-grid" id="setupChips"></div>
+              <input type="text" id="mSetup" placeholder="Or type custom setup name..." style="margin-top:8px;">
+            </div>
+
+            <div class="field">
+              <label>Execution Rating</label>
+              <div class="star-rating" id="mStarRating">
+                <button type="button" class="star-btn" data-star="1" onclick="setFormRating(1)">&#9733;</button>
+                <button type="button" class="star-btn" data-star="2" onclick="setFormRating(2)">&#9733;</button>
+                <button type="button" class="star-btn" data-star="3" onclick="setFormRating(3)">&#9733;</button>
+                <button type="button" class="star-btn" data-star="4" onclick="setFormRating(4)">&#9733;</button>
+                <button type="button" class="star-btn" data-star="5" onclick="setFormRating(5)">&#9733;</button>
+                <span class="star-label" id="mRatingLabel">Unrated</span>
+              </div>
+              <input type="hidden" id="mRating" value="0">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Confluence Checklist (click all that applied)</label>
+            <div class="chip-grid multi" id="confluenceChips"></div>
+          </div>
+
+          <div class="g2">
+            <div class="field">
+              <label>Emotional State</label>
+              <div class="chip-grid multi" id="emotionChips"></div>
+            </div>
+            <div class="field">
+              <label>Mistake / Rule Break Tags</label>
+              <div class="chip-grid multi" id="mistakeChips"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Notes & Chart Attachments -->
+        <div class="form-section">
+          <div class="section-hdr">
+            <span>04</span> Thesis, Review &amp; Chart Screenshots
+            <div class="paste-target-bar">
+              <span>Ctrl+V pastes to:</span>
+              <button type="button" class="paste-slot-btn active" id="pasteTargetBefore" onclick="setPasteSlot('before')">Before</button>
+              <button type="button" class="paste-slot-btn" id="pasteTargetAfter" onclick="setPasteSlot('after')">After</button>
+            </div>
+          </div>
+
+          <div class="g2">
+            <div class="field">
+              <label>Pre-Trade Thesis / Plan</label>
+              <textarea id="mPreNote" rows="3" placeholder="Why did you take this setup? Key liquidity/structure levels..."></textarea>
+            </div>
+            <div class="field">
+              <label>Post-Trade Execution Review</label>
+              <textarea id="mNote" rows="3" placeholder="Management notes, trailing stops, lessons learned..."></textarea>
+            </div>
+          </div>
+
+          <div class="g2">
+            <div class="field">
+              <label>Before Entry Chart (URL + Upload or Ctrl+V)</label>
+              <input type="url" id="mBeforeUrl" placeholder="https://www.tradingview.com/x/...">
+              <div class="chart-upload-box active-paste" id="beforeDropZone" onclick="setPasteSlot('before')">
+                <input type="file" id="mBeforeFile" accept="image/*" onchange="handleChartUpload(this, 'before')">
+                <span id="beforeFileLbl">Upload or press Ctrl+V to paste before-entry chart</span>
+                <img id="beforeImgPreview" class="mini-chart-preview" alt="Before chart" onclick="event.stopPropagation(); openLightbox(this.src, 'Before Entry Chart');">
+                <button type="button" class="rm-mini-img" id="beforeImgRm" onclick="removeChartImg('before', event)">Remove</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>After Exit Chart (URL + Upload or Ctrl+V)</label>
+              <input type="url" id="mAfterUrl" placeholder="https://www.tradingview.com/x/...">
+              <div class="chart-upload-box" id="afterDropZone" onclick="setPasteSlot('after')">
+                <input type="file" id="mAfterFile" accept="image/*" onchange="handleChartUpload(this, 'after')">
+                <span id="afterFileLbl">Upload or press Ctrl+V to paste after-exit chart</span>
+                <img id="afterImgPreview" class="mini-chart-preview" alt="After chart" onclick="event.stopPropagation(); openLightbox(this.src, 'After Exit Chart');">
+                <button type="button" class="rm-mini-img" id="afterImgRm" onclick="removeChartImg('after', event)">Remove</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
-      <div class="g2">
-        <div class="field">
-          <label>Direction</label>
-          <select id="mDir">
-            <option value="LONG">LONG</option>
-            <option value="SHORT">SHORT</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Risk Size</label>
-          <input type="text" id="mRisk" value="1R" placeholder="e.g. 0.5R, 1R, 2%">
-        </div>
+
+      <div class="modal-footer-actions">
+        <button type="button" class="btn-secondary" onclick="closeModal('addTradeModal')">Cancel</button>
+        <button type="button" class="save-btn" id="saveTradeBtn" onclick="saveTradeForm()">Save Trade to Journal</button>
       </div>
-      <div class="g2">
-        <div class="field">
-          <label>Entry Price</label>
-          <input type="number" id="mEntry" placeholder="0.00" step="any">
-        </div>
-        <div class="field">
-          <label>Stop Loss</label>
-          <input type="number" id="mSL" placeholder="0.00" step="any">
-        </div>
-      </div>
-      <div class="g3">
-        <div class="field">
-          <label>TP 1</label>
-          <input type="number" id="mTP1" placeholder="0.00" step="any">
-        </div>
-        <div class="field">
-          <label>TP 2</label>
-          <input type="number" id="mTP2" placeholder="0.00" step="any">
-        </div>
-        <div class="field">
-          <label>TP 3</label>
-          <input type="number" id="mTP3" placeholder="0.00" step="any">
-        </div>
-      </div>
-      <div class="g2">
-        <div class="field">
-          <label>Status</label>
-          <select id="mStatus" onchange="document.getElementById('mResult').value = this.value === 'OPEN' ? 'RUNNING' : (this.value === 'WIN' ? 'FULL TP' : (this.value === 'LOSS' ? 'SL HIT' : 'BREAKEVEN'))">
-            <option value="OPEN">OPEN</option>
-            <option value="WIN">WIN</option>
-            <option value="LOSS">LOSS</option>
-            <option value="BE">BREAKEVEN</option>
-          </select>
-         </div>
-         <div class="field">
-           <label>Execution Result</label>
-           <select id="mResult">
-             <option value="RUNNING">RUNNING</option>
-             <option value="TP1 HIT">TP1 HIT</option>
-             <option value="TP2 HIT">TP2 HIT</option>
-             <option value="TP3 HIT">TP3 HIT</option>
-             <option value="FULL TP">FULL TP</option>
-             <option value="SL HIT">SL HIT</option>
-             <option value="BREAKEVEN">BREAKEVEN</option>
-             <option value="CLOSED">CLOSED</option>
-           </select>
-         </div>
-      </div>
-      <div class="field">
-        <label>RR Achieved (optional override)</label>
-        <input type="number" id="mRR" placeholder="Leave empty for auto-calc" step="any">
-      </div>
-      <div class="field">
-        <label>Gain / PnL % (optional)</label>
-        <input type="text" id="mPnL" placeholder="e.g. +3.5 or -1.0">
-      </div>
-      <div class="field">
-        <label>Trade Notes</label>
-        <textarea id="mNote" placeholder="e.g. Trailed stop loss to entry price + partial profits."></textarea>
-      </div>
-      <button class="save-btn" onclick="addManualTrade()">LOG TRADE ENTRY</button>
     </div>
   </div>
 
-  <!-- UPDATE TRADE STATUS MODAL -->
+  <!-- QUICK UPDATE TRADE STATUS MODAL -->
   <div class="modal-overlay" id="updateModal">
-    <div class="modal">
+    <div class="modal" style="max-width: 540px;">
       <div class="mhdr">
-        <div class="mtitle">Update Trade Status</div>
+        <div class="mtitle">Quick Update Position</div>
         <button class="mclose" onclick="closeModal('updateModal')" title="Close">
           <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
         </button>
       </div>
       <div class="trade-info-box" id="updateInfo"></div>
       <div class="field">
-        <label>Select Execution Result</label>
+        <label>Execution Result</label>
         <div class="res-grid">
-          <button class="res-btn w" onclick="setUpRes(this,'TP1 HIT')">TP1 HIT</button>
-          <button class="res-btn w" onclick="setUpRes(this,'TP2 HIT')">TP2 HIT</button>
-          <button class="res-btn w" onclick="setUpRes(this,'TP3 HIT')">TP3 HIT</button>
-          <button class="res-btn w" onclick="setUpRes(this,'FULL TP')">FULL TP</button>
-          <button class="res-btn l" onclick="setUpRes(this,'SL HIT')">SL HIT</button>
-          <button class="res-btn n" onclick="setUpRes(this,'BREAKEVEN')">BREAKEVEN</button>
-          <button class="res-btn n" onclick="setUpRes(this,'RUNNING')">RUNNING</button>
-          <button class="res-btn l" onclick="setUpRes(this,'CLOSED')">CLOSED</button>
+          <button type="button" class="res-btn w" onclick="setUpRes(this,'TP1 HIT')">TP1 HIT</button>
+          <button type="button" class="res-btn w" onclick="setUpRes(this,'TP2 HIT')">TP2 HIT</button>
+          <button type="button" class="res-btn w" onclick="setUpRes(this,'TP3 HIT')">TP3 HIT</button>
+          <button type="button" class="res-btn w" onclick="setUpRes(this,'PARTIAL WIN')">PARTIAL WIN</button>
+          <button type="button" class="res-btn w" onclick="setUpRes(this,'FULL TP')">FULL TP</button>
+          <button type="button" class="res-btn l" onclick="setUpRes(this,'SL HIT')">SL HIT</button>
+          <button type="button" class="res-btn n" onclick="setUpRes(this,'TRAILED SL')">TRAILED SL</button>
+          <button type="button" class="res-btn n" onclick="setUpRes(this,'BREAKEVEN')">BREAKEVEN</button>
+          <button type="button" class="res-btn n" onclick="setUpRes(this,'RUNNING')">RUNNING</button>
+          <button type="button" class="res-btn l" onclick="setUpRes(this,'CLOSED')">CLOSED</button>
         </div>
       </div>
-      <div class="field" style="margin-top:16px">
-        <label>RR Achieved (optional override)</label>
-        <input type="number" id="upRR" placeholder="e.g. 3.2" step="any">
+      <div class="g3">
+        <div class="field">
+          <label>Net RR Achieved</label>
+          <input type="number" id="upRR" placeholder="e.g. 2.4" step="any">
+        </div>
+        <div class="field">
+          <label>Gain / PnL (%)</label>
+          <input type="text" id="upPnL" placeholder="e.g. +2.4 or -1.0">
+        </div>
+        <div class="field">
+          <label>Exit Price</label>
+          <input type="number" id="upExitPrice" placeholder="Optional" step="any">
+        </div>
       </div>
       <div class="field">
-        <label>Gain / PnL % (optional)</label>
-        <input type="text" id="upPnL" placeholder="e.g. +4.2 or -1.0">
+        <label>Execution Rating</label>
+        <div class="star-rating" id="upStarRating">
+          <button type="button" class="star-btn" data-star="1" onclick="setUpRating(1)">&#9733;</button>
+          <button type="button" class="star-btn" data-star="2" onclick="setUpRating(2)">&#9733;</button>
+          <button type="button" class="star-btn" data-star="3" onclick="setUpRating(3)">&#9733;</button>
+          <button type="button" class="star-btn" data-star="4" onclick="setUpRating(4)">&#9733;</button>
+          <button type="button" class="star-btn" data-star="5" onclick="setUpRating(5)">&#9733;</button>
+        </div>
+        <input type="hidden" id="upRating" value="0">
       </div>
       <div class="field">
-        <label>Trade Execution Notes</label>
-        <textarea id="upNote" placeholder="e.g. Trailed stop loss to entry price + partial profits."></textarea>
+        <label>Execution Notes</label>
+        <textarea id="upNote" rows="3" placeholder="e.g. Trailed SL to BE after TP1, closed remainder at resistance."></textarea>
       </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:20px">
-        <button style="padding:14px; background:var(--bg-input); border:1px solid var(--border); color:var(--text-muted); border-radius:var(--radius-sm); cursor:pointer; font-family:var(--font-display); font-weight:600; font-size:14px; letter-spacing:1px" onclick="closeModal('updateModal')">CANCEL</button>
-        <button class="save-btn" style="margin-top:0" onclick="saveUpdate()">SAVE CHANGES</button>
+      <div class="modal-footer-actions">
+        <button type="button" class="btn-secondary" onclick="switchUpdateToFullEdit()">Full Edit</button>
+        <button type="button" class="save-btn" onclick="saveUpdate()">Save Update</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRADE DETAIL INSPECTOR MODAL -->
+  <div class="modal-overlay" id="detailModal">
+    <div class="modal modal-lg">
+      <div class="mhdr">
+        <div class="mtitle" id="detailModalTitle">Trade Breakdown</div>
+        <button class="mclose" onclick="closeModal('detailModal')" title="Close">
+          <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </div>
+      <div id="detailModalBody"></div>
+    </div>
+  </div>
+
+  <!-- JOURNAL SETTINGS MODAL -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal" style="max-width: 520px;">
+      <div class="mhdr">
+        <div class="mtitle">Journal Settings</div>
+        <button class="mclose" onclick="closeModal('settingsModal')" title="Close">
+          <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </div>
+      <div class="field">
+        <label>Trader Handle / Brand Name (used on PDF &amp; PNG)</label>
+        <input type="text" id="setHandle" placeholder="TRIGGERXBT">
+      </div>
+      <div class="field">
+        <label>Custom Setup Tags (comma-separated)</label>
+        <textarea id="setSetups" rows="2"></textarea>
+      </div>
+      <div class="field">
+        <label>Custom Confluence Tags (comma-separated)</label>
+        <textarea id="setConfluences" rows="2"></textarea>
+      </div>
+      <div class="divider-line"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <span style="font-size:12px; color:var(--text-muted);">Security Access PIN</span>
+        <button type="button" class="hbtn" onclick="closeModal('settingsModal'); openModal('changePwModal');">Change PIN</button>
+      </div>
+      <div class="modal-footer-actions">
+        <button type="button" class="btn-secondary" onclick="closeModal('settingsModal')">Cancel</button>
+        <button type="button" class="save-btn" onclick="saveJournalSettings()">Save Settings</button>
       </div>
     </div>
   </div>
 
   <!-- PASSWORD CHANGE MODAL -->
   <div class="modal-overlay" id="changePwModal">
-    <div class="modal">
+    <div class="modal" style="max-width: 420px;">
       <div class="mhdr">
-        <div class="mtitle">Change Hub Password</div>
+        <div class="mtitle">Change Terminal PIN</div>
         <button class="mclose" onclick="closeModal('changePwModal')" title="Close">
           <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
         </button>
       </div>
       <div class="field">
-        <label>Current Password</label>
-        <input type="password" id="oldPw" placeholder="Enter current password">
+        <label>Current PIN</label>
+        <input type="password" id="oldPw" placeholder="Enter current PIN">
       </div>
       <div class="field">
-        <label>New Password</label>
-        <input type="password" id="newPw" placeholder="Enter new password (min 4 characters)">
+        <label>New PIN</label>
+        <input type="password" id="newPw" placeholder="Min 4 characters">
       </div>
       <div class="field">
-        <label>Confirm New Password</label>
-        <input type="password" id="cfPw" placeholder="Confirm new password">
+        <label>Confirm New PIN</label>
+        <input type="password" id="cfPw" placeholder="Confirm new PIN">
       </div>
       <div class="pw-error" id="pwChgErr"></div>
-      <button class="save-btn" onclick="changePw()">CONFIRM PASSWORD CHANGE</button>
+      <button class="save-btn" onclick="changePw()">Update PIN</button>
+    </div>
+  </div>
+
+  <!-- CHART IMAGE LIGHTBOX MODAL -->
+  <div class="lightbox-overlay" id="lightboxModal" onclick="closeLightbox()">
+    <div class="lightbox-inner" onclick="event.stopPropagation()">
+      <div class="lightbox-hdr">
+        <span id="lightboxTitle">Chart Preview</span>
+        <button type="button" class="mclose" onclick="closeLightbox()" title="Close">
+          <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </div>
+      <img id="lightboxImg" src="" alt="Full Chart">
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 
-  <!-- Application Logic Modules -->
-  <script src="js/app.js?v=1.11"></script>
-  <script src="js/auth.js?v=1.11"></script>
-  <script src="js/webhooks.js?v=1.11"></script>
-  <script src="js/signal.js?v=1.11"></script>
-  <script src="js/journal.js?v=1.11"></script>
-  <script src="js/dashboard.js?v=1.11"></script>
+  <!-- Application Modules -->
+  <script src="js/app.js?v=2.0"></script>
+  <script src="js/auth.js?v=2.0"></script>
+  <script src="js/journal.js?v=2.0"></script>
+  <script src="js/dashboard.js?v=2.0"></script>
+  <script src="js/reports.js?v=2.0"></script>
 </body>
 </html>

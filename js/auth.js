@@ -1,51 +1,51 @@
-// Check and validate input password against local storage password
+// Check and validate input PIN against local storage PIN
 function checkPw() {
-  var v = document.getElementById('pwInput').value;
+  var inp = document.getElementById('pwInput');
+  var v = inp ? inp.value : '';
   if (v === getPW()) {
-    // Unlock transition
     document.getElementById('passwordScreen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
-    document.getElementById('pwInput').value = '';
+    inp.value = '';
     loadData();
   } else {
-    document.getElementById('pwError').textContent = 'Incorrect password';
-    document.getElementById('pwInput').value = '';
+    document.getElementById('pwError').textContent = 'Incorrect PIN';
+    inp.value = '';
     setTimeout(function() {
       document.getElementById('pwError').textContent = '';
     }, 2000);
   }
 }
 
-// Lock application down and show authentication cover
+// Lock terminal and return to PIN screen
 function lockApp() {
   document.getElementById('app').style.display = 'none';
   document.getElementById('passwordScreen').style.display = 'flex';
 }
 
-// Handle application password modification
+// Update application PIN
 function changePw() {
   var o = document.getElementById('oldPw').value;
   var n = document.getElementById('newPw').value;
   var c = document.getElementById('cfPw').value;
   var err = document.getElementById('pwChgErr');
-  
+
   if (o !== getPW()) {
-    err.textContent = 'Current password incorrect';
+    err.textContent = 'Current PIN incorrect';
     return;
   }
   if (n.length < 4) {
-    err.textContent = 'Min 4 characters';
+    err.textContent = 'Minimum 4 characters';
     return;
   }
   if (n !== c) {
-    err.textContent = 'Passwords do not match';
+    err.textContent = 'PINs do not match';
     return;
   }
-  
+
   localStorage.setItem('txbt_pw', n);
   closeModal('changePwModal');
-  toast('Password changed!', 'ok');
-  
+  toast('Terminal PIN updated!', 'ok');
+
   ['oldPw', 'newPw', 'cfPw'].forEach(function(id) {
     document.getElementById(id).value = '';
   });

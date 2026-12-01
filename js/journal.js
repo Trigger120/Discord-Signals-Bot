@@ -1,132 +1,762 @@
-// Populate available months in filter dropdowns based on trade dates
+// Format Date/Time helpers
+function toLocalDateTimeInput(isoStr) {
+  var d = isoStr ? new Date(isoStr) : new Date();
+  if (isNaN(d.getTime())) d = new Date();
+  var pad = function(n) { return String(n).padStart(2, '0'); };
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+    'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function formatShortDate(isoStr) {
+  var d = new Date(isoStr);
+  if (isNaN(d.getTime())) return 'N/A';
+  return String(d.getDate()).padStart(2, '0') + '/' +
+    String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+}
+
+function formatFullDateTime(isoStr) {
+  if (!isoStr) return '-';
+  var d = new Date(isoStr);
+  if (isNaN(d.getTime())) return '-';
+  return d.toLocaleString(undefined, {
+    year: 'numeric', month: 'short', day: '2-digit',
+    hour: '2-digit', minute: '2-digit'
+  });
+}
+
+// Populate month dropdowns across Dashboard, Journal, and Reports
 function populateMonths() {
   var months = {};
   S.trades.forEach(function(t) {
     var d = new Date(t.date);
+    if (isNaN(d.getTime())) return;
     var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     months[k] = true;
   });
-  
+
   var now = new Date();
   var cur = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
   if (!months[cur]) months[cur] = true;
-  
+
   var keys = Object.keys(months).sort().reverse();
-  
-  ['monthFilter', 'dashMonth'].forEach(function(id) {
+
+  ['monthFilter', 'dashMonth', 'reportMonth'].forEach(function(id) {
     var sel = document.getElementById(id);
     if (!sel) return;
-    
     var prev = sel.value || cur;
-    sel.innerHTML = keys.map(function(k) {
+
+    var opts = keys.map(function(k) {
       var parts = k.split('-');
-      var lbl = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1).toLocaleString('default', { month: 'long', year: 'numeric' });
-      return '<option value="' + k + '"' + (k === prev ? ' selected' : '') + '>' + lbl + '</option>';
-    }).join('');
+      var lbl = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, 1)
+        .toLocaleString('default', { month: 'long', year: 'numeric' });
+      return '<option value="' + k + '"' + (k === prev ? ' selected' : '') + '>' + escHtml(lbl) + '</option>';
+    });
+
+    if (id !== 'reportMonth') {
+      opts.push('<option value="ALL"' + (prev === 'ALL' ? ' selected' : '') + '>All Time</option>');
+    }
+
+    sel.innerHTML = opts.join('');
+    if (!sel.value && keys.length) sel.value = keys[0];
   });
 }
 
-// Get trade records filtered by active month selector
 function getMonthTrades(selId) {
   var sel = document.getElementById(selId);
-  if (!sel || !sel.value) return S.trades;
-  
+  if (!sel || !sel.value || sel.value === 'ALL') return S.trades.slice();
+
   var month = sel.value;
   return S.trades.filter(function(t) {
     var d = new Date(t.date);
+    if (isNaN(d.getTime())) return false;
     var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     return k === month;
   });
 }
 
-// Set status filters for trade logs table
+function getSelectedPeriodLabel(selId) {
+  var sel = document.getElementById(selId);
+  if (!sel || sel.selectedIndex < 0) return 'ALL DATA';
+  return sel.options[sel.selectedIndex].text;
+}
+
+// Directional RR Calculator
+function calcRR(entry, sl, target, dir) {
+  if (isNaN(entry) || isNaN(sl) || isNaN(target)) return null;
+  var riskDist = Math.abs(entry - sl);
+  if (riskDist === 0) return null;
+  if (dir === 'SHORT') {
+    return (entry - target) / riskDist;
+  }
+  if (dir === 'LONG') {
+    return (target - entry) / riskDist;
+  }
+  return Math.abs(target - entry) / riskDist;
+}
+
+// Initialize clickable tag chips inside Trade Modal
+function initTradeFormChips() {
+  var setupBox = document.getElementById('setupChips');
+  if (setupBox) {
+    setupBox.innerHTML = (S.settings.setups || []).map(function(name) {
+      return '<button type="button" class="chip" data-val="' + escHtml(name) + '" onclick="pickSingleChip(this, \'setupChips\', \'mSetup\')">' + escHtml(name) + '</button>';
+    }).join('');
+  }
+
+  var confBox = document.getElementById('confluenceChips');
+  if (confBox) {
+    confBox.innerHTML = (S.settings.confluences || []).map(function(name) {
+      return '<button type="button" class="chip" data-val="' + escHtml(name) + '" onclick="this.classList.toggle(\'active\')">' + escHtml(name) + '</button>';
+    }).join('');
+  }
+
+  var emoBox = document.getElementById('emotionChips');
+  if (emoBox) {
+    emoBox.innerHTML = (S.settings.emotions || []).map(function(name) {
+      return '<button type="button" class="chip" data-val="' + escHtml(name) + '" onclick="this.classList.toggle(\'active\')">' + escHtml(name) + '</button>';
+    }).join('');
+  }
+
+  var misBox = document.getElementById('mistakeChips');
+  if (misBox) {
+    misBox.innerHTML = (S.settings.mistakes || []).map(function(name) {
+      var extraCls = name.indexOf('None') === 0 ? '' : ' neg-chip';
+      return '<button type="button" class="chip' + extraCls + '" data-val="' + escHtml(name) + '" onclick="this.classList.toggle(\'active\')">' + escHtml(name) + '</button>';
+    }).join('');
+  }
+}
+
+function pickSingleChip(btn, groupId, inputId) {
+  var wasActive = btn.classList.contains('active');
+  document.querySelectorAll('#' + groupId + ' .chip').forEach(function(c) {
+    c.classList.remove('active');
+  });
+  if (!wasActive) {
+    btn.classList.add('active');
+    document.getElementById(inputId).value = btn.dataset.val;
+  } else {
+    document.getElementById(inputId).value = '';
+  }
+}
+
+function getActiveChips(groupId) {
+  return Array.from(document.querySelectorAll('#' + groupId + ' .chip.active')).map(function(c) {
+    return c.dataset.val;
+  });
+}
+
+function setActiveChips(groupId, values) {
+  var map = {};
+  (values || []).forEach(function(v) { map[v] = true; });
+  document.querySelectorAll('#' + groupId + ' .chip').forEach(function(c) {
+    c.classList.toggle('active', Boolean(map[c.dataset.val]));
+  });
+}
+
+// Form Quick Controls
+function pickPairChip(btn, pair) {
+  document.querySelectorAll('#pairPresetChips .chip').forEach(function(c) {
+    c.classList.remove('active');
+  });
+  btn.classList.add('active');
+  document.getElementById('mPair').value = pair;
+}
+
+function onManualPairType(val) {
+  var up = String(val || '').trim().toUpperCase();
+  document.querySelectorAll('#pairPresetChips .chip').forEach(function(c) {
+    c.classList.toggle('active', c.textContent.trim() === up);
+  });
+}
+
+function setFormDir(dir) {
+  document.getElementById('mDir').value = dir;
+  document.getElementById('mDirLong').classList.toggle('active', dir === 'LONG');
+  document.getElementById('mDirShort').classList.toggle('active', dir === 'SHORT');
+  recalcFormMetrics();
+}
+
+function setFormRisk(risk) {
+  document.getElementById('mRisk').value = risk;
+  recalcFormMetrics();
+}
+
+function setFormRating(stars) {
+  document.getElementById('mRating').value = String(stars);
+  document.querySelectorAll('#mStarRating .star-btn').forEach(function(btn) {
+    btn.classList.toggle('active', parseInt(btn.dataset.star, 10) <= stars);
+  });
+  var labels = ['Unrated', '1/5 Poor', '2/5 Subpar', '3/5 Decent', '4/5 Solid', '5/5 A+ Exec'];
+  document.getElementById('mRatingLabel').textContent = labels[stars] || 'Unrated';
+}
+
+function setUpRating(stars) {
+  document.getElementById('upRating').value = String(stars);
+  document.querySelectorAll('#upStarRating .star-btn').forEach(function(btn) {
+    btn.classList.toggle('active', parseInt(btn.dataset.star, 10) <= stars);
+  });
+}
+
+function syncResultFromStatus() {
+  var st = document.getElementById('mStatus').value;
+  var res = document.getElementById('mResult');
+  if (!res) return;
+  if (st === 'OPEN') res.value = 'RUNNING';
+  else if (st === 'WIN') res.value = 'FULL TP';
+  else if (st === 'LOSS') res.value = 'SL HIT';
+  else if (st === 'BE') res.value = 'BREAKEVEN';
+  recalcFormMetrics();
+}
+
+function syncStatusFromResult() {
+  var res = document.getElementById('mResult').value;
+  var st = document.getElementById('mStatus');
+  if (!st) return;
+  if (res.indexOf('TP') !== -1 || res === 'PARTIAL WIN' || res === 'FULL TP') st.value = 'WIN';
+  else if (res === 'SL HIT' || res === 'CLOSED') st.value = 'LOSS';
+  else if (res === 'BREAKEVEN') st.value = 'BE';
+  else if (res === 'RUNNING') st.value = 'OPEN';
+  recalcFormMetrics();
+}
+
+function recalcFormMetrics() {
+  var dir = document.getElementById('mDir').value || 'LONG';
+  var e = parseFloat(document.getElementById('mEntry').value);
+  var s = parseFloat(document.getElementById('mSL').value);
+  var exitP = parseFloat(document.getElementById('mExitPrice').value);
+
+  var tps = [1, 2, 3].map(function(i) {
+    var p = parseFloat(document.getElementById('mTP' + i).value);
+    var alloc = parseFloat(document.getElementById('mTP' + i + 'Alloc').value);
+    var hit = document.getElementById('mTP' + i + 'Hit').checked;
+    var rr = calcRR(e, s, p, dir);
+    var outEl = document.getElementById('mTP' + i + 'RR');
+    if (outEl) {
+      outEl.textContent = rr !== null ? (rr >= 0 ? '+' : '') + rr.toFixed(2) + 'R' : '-';
+    }
+    return { price: p, alloc: alloc, hit: hit, rr: rr };
+  });
+
+  var planned = null;
+  // Weighted planned RR if allocations exist, else max TP RR
+  var totalAlloc = 0;
+  var weightedRR = 0;
+  tps.forEach(function(tp) {
+    if (tp.rr !== null && !isNaN(tp.alloc) && tp.alloc > 0) {
+      weightedRR += tp.rr * (tp.alloc / 100);
+      totalAlloc += tp.alloc;
+    }
+  });
+
+  if (totalAlloc > 0) {
+    planned = weightedRR;
+  } else {
+    var validRRs = tps.filter(function(tp) { return tp.rr !== null; }).map(function(tp) { return tp.rr; });
+    if (validRRs.length) planned = validRRs[validRRs.length - 1];
+  }
+
+  var previewEl = document.getElementById('liveFormRRPreview');
+  if (previewEl) {
+    if (!isNaN(exitP) && !isNaN(e) && !isNaN(s)) {
+      var exitRR = calcRR(e, s, exitP, dir);
+      previewEl.textContent = 'Exit RR: ' + (exitRR !== null ? (exitRR >= 0 ? '+' : '') + exitRR.toFixed(2) + 'R' : '-') +
+        (planned !== null ? ' | Planned: ' + planned.toFixed(2) + 'R' : '');
+    } else {
+      previewEl.textContent = 'Planned RR: ' + (planned !== null ? planned.toFixed(2) + 'R' : '-');
+    }
+  }
+}
+
+// Chart Image Upload & Removal
+function handleChartUpload(input, slot) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  compressChartImage(file, function(dataUrl) {
+    if (slot === 'before') {
+      S.formBeforeImg = dataUrl;
+      showChartImgPreview('before', dataUrl);
+    } else {
+      S.formAfterImg = dataUrl;
+      showChartImgPreview('after', dataUrl);
+    }
+  });
+}
+
+function setPasteSlot(slot) {
+  S.activePasteSlot = slot === 'after' ? 'after' : 'before';
+  var bBtn = document.getElementById('pasteTargetBefore');
+  var aBtn = document.getElementById('pasteTargetAfter');
+  var bZone = document.getElementById('beforeDropZone');
+  var aZone = document.getElementById('afterDropZone');
+  if (bBtn) bBtn.classList.toggle('active', S.activePasteSlot === 'before');
+  if (aBtn) aBtn.classList.toggle('active', S.activePasteSlot === 'after');
+  if (bZone) bZone.classList.toggle('active-paste', S.activePasteSlot === 'before');
+  if (aZone) aZone.classList.toggle('active-paste', S.activePasteSlot === 'after');
+}
+
+function showChartImgPreview(slot, dataUrl) {
+  var img = document.getElementById(slot + 'ImgPreview');
+  var rm = document.getElementById(slot + 'ImgRm');
+  var lbl = document.getElementById(slot + 'FileLbl');
+  if (img && dataUrl) {
+    img.src = dataUrl;
+    img.style.display = 'block';
+    if (rm) rm.style.display = 'inline-block';
+    if (lbl) lbl.textContent = 'Screenshot attached (click image to zoom)';
+  } else if (img) {
+    img.src = '';
+    img.style.display = 'none';
+    if (rm) rm.style.display = 'none';
+    if (lbl) lbl.textContent = slot === 'before'
+      ? 'Upload or press Ctrl+V to paste before-entry chart'
+      : 'Upload or press Ctrl+V to paste after-exit chart';
+  }
+}
+
+function removeChartImg(slot, evt) {
+  if (evt) {
+    evt.preventDefault();
+    evt.stopPropagation();
+  }
+  if (slot === 'before') {
+    S.formBeforeImg = '';
+    var bf = document.getElementById('mBeforeFile');
+    if (bf) bf.value = '';
+    showChartImgPreview('before', '');
+  } else {
+    S.formAfterImg = '';
+    var af = document.getElementById('mAfterFile');
+    if (af) af.value = '';
+    showChartImgPreview('after', '');
+  }
+}
+
+// Open Add or Edit Trade Modal
+function openAddTradeModal(tradeId) {
+  initTradeFormChips();
+  var t = tradeId ? S.trades.find(function(x) { return String(x.id) === String(tradeId); }) : null;
+
+  document.getElementById('editTradeId').value = t ? String(t.id) : '';
+  document.getElementById('tradeModalTitle').textContent = t ? 'Edit Trade — ' + t.pair : 'Log New Trade';
+  document.getElementById('saveTradeBtn').textContent = t ? 'Update Trade' : 'Save Trade to Journal';
+
+  document.getElementById('mPair').value = t ? t.pair : 'XAUUSD';
+  onManualPairType(t ? t.pair : 'XAUUSD');
+  setFormDir(t ? t.dir : 'LONG');
+  document.getElementById('mDate').value = toLocalDateTimeInput(t ? t.date : null);
+  document.getElementById('mExitDate').value = t && t.exitDate ? toLocalDateTimeInput(t.exitDate) : '';
+
+  document.getElementById('mSession').value = (t && t.session) ? t.session : 'New York';
+  document.getElementById('mTimeframe').value = (t && t.timeframe) ? t.timeframe : '15m';
+  document.getElementById('mOrderType').value = (t && t.orderType) ? t.orderType : 'Market';
+  document.getElementById('mCondition').value = (t && t.condition) ? t.condition : 'Trending';
+
+  document.getElementById('mEntry').value = t ? t.entry : '';
+  document.getElementById('mSL').value = t ? t.sl : '';
+  document.getElementById('mExitPrice').value = t ? t.exitPrice : '';
+  document.getElementById('mRisk').value = t ? (t.risk || '1R') : '1R';
+
+  [1, 2, 3].forEach(function(i) {
+    document.getElementById('mTP' + i).value = t ? (t['tp' + i] || '') : '';
+    document.getElementById('mTP' + i + 'Alloc').value = t ? (t['tp' + i + 'Alloc'] || '') : '';
+    document.getElementById('mTP' + i + 'Hit').checked = t ? Boolean(t['tp' + i + 'Hit']) : false;
+  });
+
+  document.getElementById('mStatus').value = t ? t.status : 'OPEN';
+  document.getElementById('mResult').value = t ? (t.result || 'RUNNING') : 'RUNNING';
+  document.getElementById('mRR').value = t && t.rr !== null ? t.rr : '';
+  document.getElementById('mFees').value = t ? (t.fees || '') : '';
+  document.getElementById('mPnL').value = t && t.pnl !== null ? t.pnl : '';
+
+  document.getElementById('mSetup').value = t ? (t.setup || '') : '';
+  setActiveChips('setupChips', t && t.setup ? [t.setup] : []);
+  setActiveChips('confluenceChips', t ? t.confluences : []);
+  setActiveChips('emotionChips', t ? t.emotions : []);
+  setActiveChips('mistakeChips', t ? t.mistakes : []);
+  setFormRating(t ? (t.rating || 0) : 0);
+
+  document.getElementById('mPreNote').value = t ? (t.preNote || '') : '';
+  document.getElementById('mNote').value = t ? (t.note || '') : '';
+  document.getElementById('mBeforeUrl').value = t ? (t.beforeUrl || '') : '';
+  document.getElementById('mAfterUrl').value = t ? (t.afterUrl || '') : '';
+
+  S.formBeforeImg = t ? (t.beforeImg || '') : '';
+  S.formAfterImg = t ? (t.afterImg || '') : '';
+  showChartImgPreview('before', S.formBeforeImg);
+  showChartImgPreview('after', S.formAfterImg);
+
+  recalcFormMetrics();
+  openModal('addTradeModal');
+}
+
+// Compute smart fallback RR if user left Net RR blank
+function inferTradeRR(params) {
+  var entry = parseFloat(params.entry);
+  var sl = parseFloat(params.sl);
+  var exitPrice = parseFloat(params.exitPrice);
+
+  if (params.status === 'BE') return '0.00';
+
+  if (!isNaN(exitPrice) && !isNaN(entry) && !isNaN(sl)) {
+    var exRR = calcRR(entry, sl, exitPrice, params.dir);
+    if (exRR !== null) return exRR.toFixed(2);
+  }
+
+  if (params.status === 'LOSS') {
+    var rNum = parseFloat(String(params.risk || '1').replace(/[^0-9.\-]/g, ''));
+    return (!isNaN(rNum) && rNum > 0 ? -rNum : -1).toFixed(2);
+  }
+
+  // Check if partial TPs were hit
+  var hitTotal = 0;
+  var hitWeight = 0;
+  [1, 2, 3].forEach(function(i) {
+    if (params['tp' + i + 'Hit'] && params['tp' + i]) {
+      var r = calcRR(entry, sl, parseFloat(params['tp' + i]), params.dir);
+      var al = parseFloat(params['tp' + i + 'Alloc']);
+      if (r !== null) {
+        if (!isNaN(al) && al > 0) {
+          hitTotal += r * (al / 100);
+          hitWeight += al;
+        } else {
+          hitTotal = r;
+        }
+      }
+    }
+  });
+  if (hitWeight > 0) return hitTotal.toFixed(2);
+  if (hitTotal !== 0) return hitTotal.toFixed(2);
+
+  // Fallback to TP1/TP2/TP3
+  var fallbackTP = params.tp1 || params.tp2 || params.tp3;
+  if (fallbackTP && !isNaN(entry) && !isNaN(sl)) {
+    var rr = calcRR(entry, sl, parseFloat(fallbackTP), params.dir);
+    if (rr !== null) return rr.toFixed(2);
+  }
+  return null;
+}
+
+// Save Trade (Add or Update Existing)
+function saveTradeForm() {
+  var pairVal = document.getElementById('mPair').value.trim().toUpperCase();
+  var entryVal = document.getElementById('mEntry').value.trim();
+
+  if (!pairVal) {
+    toast('Please enter a trading pair!', 'err');
+    return;
+  }
+  if (!entryVal) {
+    toast('Please enter the entry price!', 'err');
+    return;
+  }
+
+  var editId = document.getElementById('editTradeId').value;
+  var dateInput = document.getElementById('mDate').value;
+  var exitDateInput = document.getElementById('mExitDate').value;
+
+  var tradeObj = {
+    id: editId ? (isNaN(Number(editId)) ? editId : Number(editId)) : Date.now(),
+    date: dateInput ? new Date(dateInput).toISOString() : new Date().toISOString(),
+    exitDate: exitDateInput ? new Date(exitDateInput).toISOString() : '',
+    pair: pairVal,
+    dir: document.getElementById('mDir').value || 'LONG',
+    session: document.getElementById('mSession').value,
+    timeframe: document.getElementById('mTimeframe').value,
+    orderType: document.getElementById('mOrderType').value,
+    condition: document.getElementById('mCondition').value,
+
+    entry: entryVal,
+    sl: document.getElementById('mSL').value.trim(),
+    exitPrice: document.getElementById('mExitPrice').value.trim(),
+    risk: document.getElementById('mRisk').value.trim() || '1R',
+
+    tp1: document.getElementById('mTP1').value.trim(),
+    tp2: document.getElementById('mTP2').value.trim(),
+    tp3: document.getElementById('mTP3').value.trim(),
+    tp1Alloc: document.getElementById('mTP1Alloc').value.trim(),
+    tp2Alloc: document.getElementById('mTP2Alloc').value.trim(),
+    tp3Alloc: document.getElementById('mTP3Alloc').value.trim(),
+    tp1Hit: document.getElementById('mTP1Hit').checked,
+    tp2Hit: document.getElementById('mTP2Hit').checked,
+    tp3Hit: document.getElementById('mTP3Hit').checked,
+
+    status: document.getElementById('mStatus').value,
+    result: document.getElementById('mResult').value,
+    fees: document.getElementById('mFees').value.trim(),
+    pnl: document.getElementById('mPnL').value.trim() || null,
+
+    setup: document.getElementById('mSetup').value.trim(),
+    confluences: getActiveChips('confluenceChips'),
+    emotions: getActiveChips('emotionChips'),
+    mistakes: getActiveChips('mistakeChips'),
+    rating: parseInt(document.getElementById('mRating').value || '0', 10) || 0,
+
+    preNote: document.getElementById('mPreNote').value.trim(),
+    note: document.getElementById('mNote').value.trim(),
+    beforeUrl: document.getElementById('mBeforeUrl').value.trim(),
+    beforeImg: S.formBeforeImg || '',
+    afterUrl: document.getElementById('mAfterUrl').value.trim(),
+    afterImg: S.formAfterImg || ''
+  };
+
+  var manualRR = document.getElementById('mRR').value.trim();
+  if (manualRR !== '' && !isNaN(parseFloat(manualRR))) {
+    tradeObj.rr = parseFloat(manualRR).toFixed(2);
+  } else {
+    tradeObj.rr = inferTradeRR(tradeObj);
+  }
+
+  var normalized = normalizeTrade(tradeObj);
+
+  if (editId) {
+    var idx = S.trades.findIndex(function(x) { return String(x.id) === String(editId); });
+    if (idx !== -1) {
+      S.trades[idx] = normalized;
+    } else {
+      S.trades.unshift(normalized);
+    }
+    toast('Trade updated!', 'ok');
+  } else {
+    S.trades.unshift(normalized);
+    toast('Trade logged to journal!', 'ok');
+  }
+
+  S.trades.sort(function(a, b) { return new Date(b.date) - new Date(a.date); });
+  saveTrades();
+  closeModal('addTradeModal');
+  refreshAllViews();
+}
+
+// Filtering & Rendering Journal Table
 function setFilter(el, f) {
   S.jFilter = f;
   document.querySelectorAll('.fbtn').forEach(function(b) {
     b.classList.remove('active');
   });
-  el.classList.add('active');
+  if (el) el.classList.add('active');
   renderJournal();
 }
 
-// Render dynamic rows in Trade Journal table
-function renderJournal() {
+function getFilteredJournalTrades() {
   var trades = getMonthTrades('monthFilter');
+
   if (S.jFilter !== 'ALL') {
+    trades = trades.filter(function(t) { return t.status === S.jFilter; });
+  }
+
+  var dirFilter = document.getElementById('jDirFilter') ? document.getElementById('jDirFilter').value : 'ALL';
+  if (dirFilter !== 'ALL') {
+    trades = trades.filter(function(t) { return t.dir === dirFilter; });
+  }
+
+  var sessFilter = document.getElementById('jSessionFilter') ? document.getElementById('jSessionFilter').value : 'ALL';
+  if (sessFilter !== 'ALL') {
+    trades = trades.filter(function(t) { return t.session === sessFilter; });
+  }
+
+  var q = document.getElementById('jSearch') ? document.getElementById('jSearch').value.trim().toLowerCase() : '';
+  if (q) {
     trades = trades.filter(function(t) {
-      return t.status === S.jFilter;
+      var haystack = [
+        t.pair, t.dir, t.setup, t.session, t.timeframe, t.result, t.note, t.preNote,
+        (t.confluences || []).join(' '),
+        (t.emotions || []).join(' '),
+        (t.mistakes || []).join(' ')
+      ].join(' ').toLowerCase();
+      return haystack.indexOf(q) !== -1;
     });
   }
-  
+
+  return trades;
+}
+
+function renderJournal() {
+  var trades = getFilteredJournalTrades();
+
+  // Summary strip
+  var strip = document.getElementById('journalSummaryStrip');
+  if (strip) {
+    var wins = trades.filter(function(t) { return t.status === 'WIN'; }).length;
+    var losses = trades.filter(function(t) { return t.status === 'LOSS'; }).length;
+    var bes = trades.filter(function(t) { return t.status === 'BE'; }).length;
+    var closed = wins + losses + bes;
+    var wr = closed > 0 ? ((wins / closed) * 100).toFixed(1) + '%' : '0%';
+    var netRR = trades.reduce(function(acc, t) {
+      var v = parseFloat(t.rr);
+      return acc + (!isNaN(v) ? v : 0);
+    }, 0);
+    var netPct = trades.reduce(function(acc, t) {
+      var v = parseFloat(t.pnl);
+      return acc + (!isNaN(v) ? v : 0);
+    }, 0);
+
+    strip.innerHTML =
+      '<span>Showing<strong>' + trades.length + '</strong></span>' +
+      '<span>Record<strong>' + wins + 'W / ' + losses + 'L / ' + bes + 'BE</strong></span>' +
+      '<span>Win Rate<strong>' + wr + '</strong></span>' +
+      '<span>Net RR<strong class="' + (netRR >= 0 ? 'pos' : 'neg') + '">' + (netRR >= 0 ? '+' : '') + netRR.toFixed(2) + 'R</strong></span>' +
+      '<span>Net Gain %<strong class="' + (netPct >= 0 ? 'pos' : 'neg') + '">' + (netPct >= 0 ? '+' : '') + netPct.toFixed(2) + '%</strong></span>';
+  }
+
   var tbody = document.getElementById('journalBody');
   if (!tbody) return;
-  
+
   if (trades.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="14" class="no-data">No trades logged for this selection.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="14" class="no-data">No trades match this selection.</td></tr>';
     return;
   }
-  
+
   tbody.innerHTML = trades.map(function(t, i) {
     var bc = t.status === 'WIN' ? 'b-win' : t.status === 'LOSS' ? 'b-loss' : t.status === 'BE' ? 'b-be' : 'b-open';
-    var dc = t.dir === 'LONG' ? 'long-txt' : 'short-txt';
-    var d = new Date(t.date);
-    var ds = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-    
+    var dc = t.dir === 'LONG' ? 'long' : 'short';
+    var ds = formatShortDate(t.date);
+
+    var rrNum = parseFloat(t.rr);
+    var rrText = '-';
+    var rrCls = '';
+    if (!isNaN(rrNum)) {
+      rrText = (rrNum > 0 ? '+' : '') + rrNum.toFixed(2) + 'R';
+      rrCls = rrNum > 0 ? 'pos' : rrNum < 0 ? 'neg' : 'warn';
+    }
+
     var pnlText = '-';
-    var pnlStyle = '';
-    if (t.pnl) {
-      var pnlVal = parseFloat(t.pnl);
-      if (!isNaN(pnlVal)) {
-        pnlText = (pnlVal >= 0 ? '+' : '') + pnlVal.toFixed(2) + '%';
-        pnlStyle = 'color:' + (pnlVal >= 0 ? 'var(--green)' : 'var(--red)') + '; font-weight: 600;';
+    var pnlCls = '';
+    if (t.pnl !== null && t.pnl !== '') {
+      var pv = parseFloat(t.pnl);
+      if (!isNaN(pv)) {
+        pnlText = (pv > 0 ? '+' : '') + pv.toFixed(2) + '%';
+        pnlCls = pv >= 0 ? 'pos' : 'neg';
       } else {
-        pnlText = t.pnl;
+        pnlText = escHtml(t.pnl);
       }
     }
-    
-    return '<tr>' +
-      '<td style="color:var(--text-dark)">' + (i + 1) + '</td>' +
-      '<td>' + ds + '</td>' +
-      '<td style="font-weight:600;color:var(--text)">' + t.pair + '</td>' +
-      '<td class="' + dc + '">' + t.dir + '</td>' +
-      '<td>' + t.entry + '</td>' +
-      '<td>' + t.sl + '</td>' +
-      '<td>' + (t.tp1 || '-') + '</td>' +
-      '<td>' + (t.tp2 || '-') + '</td>' +
-      '<td>' + (t.tp3 || '-') + '</td>' +
-      '<td>' + t.risk + '</td>' +
-      '<td style="color:var(--gold); font-weight: 700;">' + (t.rr ? t.rr + 'R' : '-') + '</td>' +
-      '<td style="' + pnlStyle + '">' + pnlText + '</td>' +
-      '<td><span class="badge ' + bc + '">' + t.status + '</span></td>' +
-      '<td><div style="display:flex; gap:6.0px;"><button class="upd-btn" onclick="openUpdate(' + t.id + ')">Update</button><button class="upd-btn" style="border-color:var(--red); color:var(--red);" onclick="deleteTrade(' + t.id + ', event)">Delete</button></div></td>' +
+
+    var tpSummary = [t.tp1, t.tp2, t.tp3].filter(Boolean).join(' / ') || '-';
+    var sessTf = [t.session, t.timeframe].filter(Boolean).join(' &bull; ') || '-';
+    var stars = t.rating ? ('<span class="warn">' + '&#9733;'.repeat(t.rating) + '</span>') : '<span style="color:var(--text-muted)">-</span>';
+    var hasChart = Boolean(t.beforeImg || t.afterImg || t.beforeUrl || t.afterUrl);
+
+    return '<tr onclick="openDetailModal(' + JSON.stringify(t.id) + ')">' +
+      '<td class="mono" style="color:var(--text-muted)">' + (i + 1) + '</td>' +
+      '<td class="mono">' + ds + '</td>' +
+      '<td style="font-weight:700;">' + escHtml(t.pair) + (hasChart ? ' <span title="Has chart attachment" style="color:var(--sky);font-size:11px;">&#9635;</span>' : '') + '</td>' +
+      '<td><span class="dir-badge ' + dc + '">' + escHtml(t.dir) + '</span></td>' +
+      '<td style="color:var(--text-sec);font-size:11.5px;">' + sessTf + '</td>' +
+      '<td>' + (t.setup ? '<span class="setup-pill">' + escHtml(t.setup) + '</span>' : '<span style="color:var(--text-muted)">-</span>') + '</td>' +
+      '<td class="mono" style="font-size:11.5px;">' + escHtml(t.entry || '-') + ' <span style="color:var(--text-muted)">/</span> ' + escHtml(t.sl || '-') + '</td>' +
+      '<td class="mono" style="font-size:11.5px;color:var(--text-sec)">' + escHtml(tpSummary) + '</td>' +
+      '<td class="mono">' + escHtml(t.risk || '1R') + '</td>' +
+      '<td class="mono ' + rrCls + '" style="font-weight:700;">' + rrText + '</td>' +
+      '<td class="mono ' + pnlCls + '" style="font-weight:700;">' + pnlText + '</td>' +
+      '<td>' + stars + '</td>' +
+      '<td><span class="badge ' + bc + '">' + escHtml(t.status) + '</span></td>' +
+      '<td onclick="event.stopPropagation()">' +
+        '<div class="tbl-actions">' +
+          '<button class="act-btn primary" onclick="openUpdate(' + JSON.stringify(t.id) + ')">Status</button>' +
+          '<button class="act-btn" onclick="openAddTradeModal(' + JSON.stringify(t.id) + ')">Edit</button>' +
+          '<button class="act-btn danger" onclick="deleteTrade(' + JSON.stringify(t.id) + ', event)">Del</button>' +
+        '</div>' +
+      '</td>' +
     '</tr>';
   }).join('');
 }
 
-// Open update modal window
+// Detailed Trade Inspector Modal
+function openDetailModal(id) {
+  var t = S.trades.find(function(x) { return String(x.id) === String(id); });
+  if (!t) return;
+
+  var bc = t.status === 'WIN' ? 'b-win' : t.status === 'LOSS' ? 'b-loss' : t.status === 'BE' ? 'b-be' : 'b-open';
+  var dc = t.dir === 'LONG' ? 'long' : 'short';
+  var rrNum = parseFloat(t.rr);
+  var rrStr = !isNaN(rrNum) ? (rrNum > 0 ? '+' : '') + rrNum.toFixed(2) + 'R' : '-';
+  var pv = parseFloat(t.pnl);
+  var pnlStr = t.pnl ? (!isNaN(pv) ? (pv > 0 ? '+' : '') + pv.toFixed(2) + '%' : escHtml(t.pnl)) : '-';
+
+  document.getElementById('detailModalTitle').innerHTML =
+    escHtml(t.pair) + ' <span class="dir-badge ' + dc + '" style="margin-left:8px;">' + escHtml(t.dir) + '</span>' +
+    ' <span class="badge ' + bc + '" style="margin-left:6px;">' + escHtml(t.status) + '</span>';
+
+  var tagList = function(arr, cls) {
+    if (!arr || !arr.length) return '<span style="color:var(--text-muted);font-size:12px;">None</span>';
+    return '<div class="chip-grid">' + arr.map(function(x) {
+      return '<span class="chip active ' + (cls || '') + '">' + escHtml(x) + '</span>';
+    }).join('') + '</div>';
+  };
+
+  var html =
+    '<div class="detail-grid">' +
+      '<div class="detail-stat"><span>Entry / Exit Time</span><strong style="font-size:12px;">' + formatFullDateTime(t.date) + '</strong></div>' +
+      '<div class="detail-stat"><span>Session &amp; TF</span><strong>' + escHtml(t.session || '-') + ' / ' + escHtml(t.timeframe || '-') + '</strong></div>' +
+      '<div class="detail-stat"><span>Net RR</span><strong class="' + (rrNum >= 0 ? 'pos' : 'neg') + '">' + rrStr + '</strong></div>' +
+      '<div class="detail-stat"><span>Gain % (Fees)</span><strong class="' + (pv >= 0 ? 'pos' : 'neg') + '">' + pnlStr + (t.fees ? ' <small style="color:var(--text-muted)">(' + escHtml(t.fees) + '% fee)</small>' : '') + '</strong></div>' +
+      '<div class="detail-stat"><span>Entry Price</span><strong>' + escHtml(t.entry || '-') + '</strong></div>' +
+      '<div class="detail-stat"><span>Stop Loss</span><strong>' + escHtml(t.sl || '-') + '</strong></div>' +
+      '<div class="detail-stat"><span>TP1 / TP2 / TP3</span><strong style="font-size:12px;">' + escHtml([t.tp1 || '-', t.tp2 || '-', t.tp3 || '-'].join(' / ')) + '</strong></div>' +
+      '<div class="detail-stat"><span>Exit Price &amp; Rating</span><strong>' + escHtml(t.exitPrice || '-') + ' &bull; ' + (t.rating ? '<span class="warn">' + '&#9733;'.repeat(t.rating) + '</span>' : '-') + '</strong></div>' +
+    '</div>' +
+
+    '<div class="form-section">' +
+      '<div class="g2">' +
+        '<div><label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:6px;">SETUP &amp; RESULT</label>' +
+          '<div style="font-size:13px;font-weight:600;">' + escHtml(t.setup || 'Not tagged') + ' <span style="color:var(--text-muted)">&bull;</span> ' + escHtml(t.result || t.status) + '</div>' +
+        '</div>' +
+        '<div><label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:6px;">CONFLUENCES</label>' + tagList(t.confluences) + '</div>' +
+      '</div>' +
+      '<div class="g2" style="margin-top:12px;">' +
+        '<div><label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:6px;">EMOTIONAL STATE</label>' + tagList(t.emotions) + '</div>' +
+        '<div><label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:6px;">MISTAKES</label>' + tagList(t.mistakes, 'neg-chip') + '</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="g2">' +
+      '<div class="form-section"><label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:6px;">PRE-TRADE THESIS</label><div style="font-size:12.5px;white-space:pre-wrap;">' + escHtml(t.preNote || 'No pre-trade thesis recorded.') + '</div></div>' +
+      '<div class="form-section"><label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:6px;">POST-TRADE REVIEW</label><div style="font-size:12.5px;white-space:pre-wrap;">' + escHtml(t.note || 'No execution notes recorded.') + '</div></div>' +
+    '</div>';
+
+  if (t.beforeImg || t.beforeUrl || t.afterImg || t.afterUrl) {
+    html += '<div class="detail-charts-grid">' +
+      '<div class="detail-chart-card"><strong style="font-size:12px;">Before Entry Chart</strong>' +
+        (t.beforeUrl ? '<div style="margin-top:6px;"><a href="' + escHtml(t.beforeUrl) + '" target="_blank" rel="noopener" style="color:var(--sky);font-size:12px;">Open TradingView / Link &rarr;</a></div>' : '') +
+        (t.beforeImg ? '<img src="' + t.beforeImg + '" alt="Before entry chart" onclick="openLightbox(this.src, \'' + escHtml(t.pair) + ' — Before Entry\')">' : '') +
+      '</div>' +
+      '<div class="detail-chart-card"><strong style="font-size:12px;">After Exit Chart</strong>' +
+        (t.afterUrl ? '<div style="margin-top:6px;"><a href="' + escHtml(t.afterUrl) + '" target="_blank" rel="noopener" style="color:var(--sky);font-size:12px;">Open TradingView / Link &rarr;</a></div>' : '') +
+        (t.afterImg ? '<img src="' + t.afterImg + '" alt="After exit chart" onclick="openLightbox(this.src, \'' + escHtml(t.pair) + ' — After Exit\')">' : '') +
+      '</div>' +
+    '</div>';
+  }
+
+  html += '<div class="modal-footer-actions">' +
+    '<button type="button" class="btn-secondary" onclick="closeModal(\'detailModal\'); openUpdate(' + JSON.stringify(t.id) + ');">Quick Status</button>' +
+    '<button type="button" class="save-btn" onclick="closeModal(\'detailModal\'); openAddTradeModal(' + JSON.stringify(t.id) + ');">Edit Full Trade</button>' +
+  '</div>';
+
+  document.getElementById('detailModalBody').innerHTML = html;
+  openModal('detailModal');
+}
+
+// Quick Update Modal
 function openUpdate(id) {
   S.upId = id;
   S.upRes = '';
-  
+
   document.querySelectorAll('#updateModal .res-btn').forEach(function(b) {
     b.classList.remove('active');
   });
-  
-  document.getElementById('upRR').value = '';
-  document.getElementById('upNote').value = '';
-  
-  var t = S.trades.find(function(x) { return x.id === id; });
+
+  var t = S.trades.find(function(x) { return String(x.id) === String(id); });
   if (!t) return;
-  
-  var dc = t.dir === 'LONG' ? 'long-txt' : 'short-txt';
+
+  var dc = t.dir === 'LONG' ? 'long' : 'short';
   var bc = t.status === 'WIN' ? 'b-win' : t.status === 'LOSS' ? 'b-loss' : t.status === 'BE' ? 'b-be' : 'b-open';
-  
+
   document.getElementById('updateInfo').innerHTML =
-    '<strong style="color:var(--text)">' + t.pair + '</strong> &nbsp; ' +
-    '<span class="' + dc + '">' + t.dir + '</span> &nbsp; Entry: ' + t.entry + ' &nbsp; SL: ' + t.sl + '<br>' +
-    'TP1: ' + (t.tp1 || '-') + ' &nbsp; TP2: ' + (t.tp2 || '-') + ' &nbsp; TP3: ' + (t.tp3 || '-') + '<br>' +
-    'Risk: ' + t.risk + ' &nbsp; Status: <span class="badge ' + bc + '">' + t.status + '</span>';
-  
+    '<strong>' + escHtml(t.pair) + '</strong> <span class="dir-badge ' + dc + '">' + escHtml(t.dir) + '</span> ' +
+    '<span class="mono" style="margin-left:8px;">Entry: ' + escHtml(t.entry) + ' &bull; SL: ' + escHtml(t.sl || '-') + '</span><br>' +
+    '<span class="mono" style="color:var(--text-sec);">TPs: ' + escHtml([t.tp1 || '-', t.tp2 || '-', t.tp3 || '-'].join(' / ')) + ' &bull; Risk: ' + escHtml(t.risk) + '</span> ' +
+    '<span class="badge ' + bc + '" style="margin-left:6px;">' + escHtml(t.status) + '</span>';
+
   if (t.result) {
     S.upRes = t.result;
     var btn = Array.from(document.querySelectorAll('#updateModal .res-btn')).find(function(b) {
@@ -134,19 +764,16 @@ function openUpdate(id) {
     });
     if (btn) btn.classList.add('active');
   }
-  
-  if (t.rr) {
-    document.getElementById('upRR').value = t.rr;
-  }
-  document.getElementById('upPnL').value = t.pnl || '';
-  if (t.note) {
-    document.getElementById('upNote').value = t.note;
-  }
-  
+
+  document.getElementById('upRR').value = t.rr !== null ? t.rr : '';
+  document.getElementById('upPnL').value = t.pnl !== null ? t.pnl : '';
+  document.getElementById('upExitPrice').value = t.exitPrice || '';
+  document.getElementById('upNote').value = t.note || '';
+  setUpRating(t.rating || 0);
+
   openModal('updateModal');
 }
 
-// Update state selection
 function setUpRes(el, r) {
   S.upRes = r;
   document.querySelectorAll('#updateModal .res-btn').forEach(function(b) {
@@ -155,411 +782,136 @@ function setUpRes(el, r) {
   el.classList.add('active');
 }
 
-// Save update state
+function switchUpdateToFullEdit() {
+  var id = S.upId;
+  closeModal('updateModal');
+  if (id) openAddTradeModal(id);
+}
+
 function saveUpdate() {
   if (!S.upRes) {
-    toast('Select a result!', 'err');
+    toast('Select an execution result!', 'err');
     return;
   }
-  
-  var t = S.trades.find(function(x) { return x.id === S.upId; });
+
+  var t = S.trades.find(function(x) { return String(x.id) === String(S.upId); });
   if (!t) return;
-  
+
   t.result = S.upRes;
-  var rr = parseFloat(document.getElementById('upRR').value);
-  if (!isNaN(rr)) {
-    t.rr = rr;
-  } else {
-    t.rr = null;
-  }
-  
+  var rrVal = document.getElementById('upRR').value.trim();
+  t.rr = rrVal !== '' && !isNaN(parseFloat(rrVal)) ? parseFloat(rrVal).toFixed(2) : null;
+
   var pnlVal = document.getElementById('upPnL').value.trim();
-  t.pnl = pnlVal ? pnlVal : null;
-  
-  t.note = document.getElementById('upNote').value;
-  
-  if (S.upRes.includes('TP') || S.upRes === 'FULL TP') {
+  t.pnl = pnlVal || null;
+  t.exitPrice = document.getElementById('upExitPrice').value.trim();
+  t.rating = parseInt(document.getElementById('upRating').value || '0', 10) || 0;
+  t.note = document.getElementById('upNote').value.trim();
+
+  if (S.upRes.indexOf('TP') !== -1 || S.upRes === 'FULL TP' || S.upRes === 'PARTIAL WIN') {
     t.status = 'WIN';
   } else if (S.upRes === 'SL HIT' || S.upRes === 'CLOSED') {
     t.status = 'LOSS';
-  } else if (S.upRes === 'BREAKEVEN') {
-    t.status = 'BE';
+  } else if (S.upRes === 'BREAKEVEN' || S.upRes === 'TRAILED SL') {
+    t.status = S.upRes === 'TRAILED SL' && parseFloat(t.rr) > 0 ? 'WIN' : 'BE';
   } else {
     t.status = 'OPEN';
   }
-  
+
+  if (t.status !== 'OPEN' && !t.exitDate) {
+    t.exitDate = new Date().toISOString();
+  }
+
   saveTrades();
   closeModal('updateModal');
-  renderJournal();
-  renderDashboard();
-  toast('Trade updated successfully!', 'ok');
+  refreshAllViews();
+  toast('Trade updated!', 'ok');
 }
 
-// Open manual trade logger modal with default date set to today
-function openAddManualTrade() {
-  var today = new Date();
-  var dd = String(today.getDate()).padStart(2, '0');
-  var mm = String(today.getMonth() + 1).padStart(2, '0');
-  var yyyy = today.getFullYear();
-  document.getElementById('mDate').value = yyyy + '-' + mm + '-' + dd;
-  
-  openModal('addTradeModal');
-}
-
-// Read inputs and add trade manually into trades database
-function addManualTrade() {
-  var dateVal = document.getElementById('mDate').value;
-  var pairVal = document.getElementById('mPair').value.trim().toUpperCase();
-  var dirVal = document.getElementById('mDir').value;
-  var entryVal = document.getElementById('mEntry').value;
-  var slVal = document.getElementById('mSL').value;
-  var tp1Val = document.getElementById('mTP1').value;
-  var tp2Val = document.getElementById('mTP2').value;
-  var tp3Val = document.getElementById('mTP3').value;
-  var riskVal = document.getElementById('mRisk').value || '1R';
-  var statusVal = document.getElementById('mStatus').value;
-  var resultVal = document.getElementById('mResult').value;
-  var rrVal = document.getElementById('mRR').value;
-  var pnlInputVal = document.getElementById('mPnL').value.trim();
-  var noteVal = document.getElementById('mNote').value;
-
-  if (!pairVal) {
-    toast('Please specify a pair!', 'err');
-    return;
-  }
-  if (!entryVal) {
-    toast('Please enter entry price!', 'err');
-    return;
-  }
-
-  var dateObj = dateVal ? new Date(dateVal) : new Date();
-  
-  var calculatedRR = null;
-  if (rrVal && !isNaN(parseFloat(rrVal))) {
-    calculatedRR = parseFloat(rrVal);
-  } else {
-    var tpVal = tp1Val || tp2Val || tp3Val;
-    if (tpVal) {
-      calculatedRR = calcRR(parseFloat(entryVal), parseFloat(slVal), parseFloat(tpVal));
-    }
-  }
-
-  var newTrade = {
-    id: Date.now(),
-    date: dateObj.toISOString(),
-    pair: pairVal,
-    dir: dirVal,
-    entry: entryVal,
-    sl: slVal || '',
-    tp1: tp1Val || '',
-    tp2: tp2Val || '',
-    tp3: tp3Val || '',
-    risk: riskVal,
-    rr: calculatedRR ? parseFloat(calculatedRR).toFixed(2) : null,
-    pnl: pnlInputVal ? pnlInputVal : null,
-    status: statusVal,
-    result: resultVal || statusVal,
-    note: noteVal || ''
-  };
-
-  S.trades.unshift(newTrade);
-  saveTrades();
-
-  closeModal('addTradeModal');
-  populateMonths();
-  renderJournal();
-  renderDashboard();
-  toast('Manual trade logged successfully!', 'ok');
-
-  // Reset form inputs
-  document.getElementById('mPair').value = 'XAUUSD';
-  document.getElementById('mEntry').value = '';
-  document.getElementById('mSL').value = '';
-  document.getElementById('mTP1').value = '';
-  document.getElementById('mTP2').value = '';
-  document.getElementById('mTP3').value = '';
-  document.getElementById('mRisk').value = '1R';
-  document.getElementById('mPnL').value = '';
-  document.getElementById('mNote').value = '';
-  document.getElementById('mRR').value = '';
-}
-
-// Delete a trade log from the database
 function deleteTrade(id, event) {
   if (event) event.stopPropagation();
-  if (confirm('Are you sure you want to delete this trade log?')) {
-    S.trades = S.trades.filter(function(t) {
-      return t.id !== id;
-    });
+  if (confirm('Delete this trade log permanently?')) {
+    S.trades = S.trades.filter(function(t) { return String(t.id) !== String(id); });
     saveTrades();
-    populateMonths();
-    renderJournal();
-    renderDashboard();
-    toast('Trade log deleted!', 'ok');
+    refreshAllViews();
+    toast('Trade deleted.', 'ok');
   }
 }
 
-// Export trade logs to structured PDF Report
-function exportPDF() {
-  var jsPDFClass = null;
-  if (window.jspdf && window.jspdf.jsPDF) {
-    jsPDFClass = window.jspdf.jsPDF;
-  } else if (window.jsPDF) {
-    jsPDFClass = window.jsPDF;
-  }
-  
-  if (!jsPDFClass) {
-    toast('PDF Library not loaded yet. Verify internet/VPN and refresh.', 'err');
-    console.error('jsPDF is not loaded on window.');
-    return;
-  }
-  
-  var trades = getMonthTrades('monthFilter');
-  if (!trades || trades.length === 0) {
-    toast('No trades to export for this month!', 'err');
-    return;
-  }
-  
-  // Sort trades chronologically (oldest to newest) for a clean timeline
-  trades = trades.slice().sort(function(a, b) {
-    return new Date(a.date) - new Date(b.date);
+// Open Day Summary Modal when clicking a calendar heatmap day
+function openDayModal(dateKey) {
+  var dayTrades = S.trades.filter(function(t) {
+    var d = new Date(t.date);
+    if (isNaN(d.getTime())) return false;
+    var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return k === dateKey;
   });
-  
-  var doc = new jsPDFClass('l', 'mm', 'a4');
-  
-  if (typeof doc.autoTable !== 'function') {
-    toast('AutoTable plugin is still loading. Please try again.', 'err');
-    console.error('doc.autoTable is not a function');
-    return;
-  }
-  
-  // Color palette (Matching app dark & gold theme, optimized for printing)
-  var cDark = [15, 23, 42];      // Dark slate blue text/headings
-  var cMuted = [100, 116, 139];   // Muted slate gray
-  var cGold = [245, 158, 11];     // Gold accent
-  var cGreen = [16, 185, 129];    // Success green
-  var cRed = [239, 68, 68];       // Alert red
-  var cBlue = [59, 130, 246];     // Info blue
-  
-  // 1. Draw PDF Top Header (Branding block)
-  // Draw a dark slate banner at the top
-  doc.setFillColor(15, 23, 42); // slate-900
-  doc.rect(0, 0, 297, 30, 'F');
-  
-  // Draw Gold accent strip below banner
-  doc.setFillColor(245, 158, 11); // gold
-  doc.rect(0, 30, 297, 1.5, 'F');
-  
-  // Header text inside banner
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('Helvetica', 'bold');
-  doc.setFontSize(22);
-  doc.text('TRIGGERXBT', 14, 15);
-  
-  doc.setFontSize(9);
-  doc.setTextColor(245, 158, 11); // gold subtitle
-  doc.setFont('Helvetica', 'normal');
-  doc.text('SIGNAL HUB - TRADE PERFORMANCE JOURNAL', 14, 21);
-  
-  // Add right-aligned metadata inside banner
-  var selMonth = document.getElementById('monthFilter');
-  var monthText = selMonth ? selMonth.options[selMonth.selectedIndex].text : 'ALL DATA';
-  
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(10);
-  doc.text('REPORT PERIOD: ' + monthText.toUpperCase(), 283, 14, { align: 'right' });
-  doc.setFontSize(8);
-  doc.setTextColor(156, 163, 175);
-  doc.text('GENERATED ON: ' + new Date().toLocaleDateString(), 283, 20, { align: 'right' });
-  
-  // 2. Compute Performance Stats for the Selected Month
-  var total = trades.length;
-  var wins = trades.filter(function(t) { return t.status === 'WIN'; }).length;
-  var losses = trades.filter(function(t) { return t.status === 'LOSS'; }).length;
-  var bes = trades.filter(function(t) { return t.status === 'BE'; }).length;
-  var open = trades.filter(function(t) { return t.status === 'OPEN'; }).length;
-  
-  var closed = total - open;
-  var winRate = closed > 0 ? ((wins / closed) * 100).toFixed(1) + '%' : '0%';
-  
-  var totalRR = 0;
-  var totalPnL = 0;
-  trades.forEach(function(t) {
-    if (t.rr) totalRR += parseFloat(t.rr);
-    if (t.pnl) {
-      var val = parseFloat(t.pnl);
-      if (!isNaN(val)) totalPnL += val;
-    }
-  });
-  
-  // 3. Draw Performance Metric Cards
-  var drawMetricCard = function(x, y, w, h, label, value, valColor) {
-    // Card background
-    doc.setFillColor(248, 250, 252); // soft white gray
-    doc.roundedRect(x, y, w, h, 2, 2, 'F');
-    // Subtle border
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.2);
-    doc.roundedRect(x, y, w, h, 2, 2, 'D');
-    
-    // Label text
-    doc.setFont('Helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139); // muted gray
-    doc.text(label.toUpperCase(), x + 4, y + 5.5);
-    
-    // Value text
-    doc.setFontSize(15);
-    doc.setTextColor(valColor[0], valColor[1], valColor[2]);
-    doc.text(value, x + 4, y + 13.5);
-  };
-  
-  // Draw 4 cards
-  var cardY = 38;
-  var cardW = 64;
-  var cardH = 17;
-  var spacing = 5;
-  
-  drawMetricCard(14, cardY, cardW, cardH, 'Total Trades logged', String(total) + ' (' + open + ' Open)', cDark);
-  drawMetricCard(14 + cardW + spacing, cardY, cardW, cardH, 'Net Win Rate (Closed)', winRate, cGreen);
-  drawMetricCard(14 + (cardW + spacing) * 2, cardY, cardW, cardH, 'Total Accumulated RR', (totalRR >= 0 ? '+' : '') + totalRR.toFixed(2) + 'R', cGold);
-  drawMetricCard(14 + (cardW + spacing) * 3, cardY, cardW, cardH, 'Net Account Growth %', (totalPnL >= 0 ? '+' : '') + totalPnL.toFixed(2) + '%', totalPnL >= 0 ? cGreen : cRed);
-  
-  // 4. Draw structured Table of Trades
-  var headers = [
-    'Date', 'Pair', 'Dir', 'Entry', 'Stop Loss', 'TP 1', 'TP 2', 'TP 3', 'Risk', 'RR', 'Gain %', 'Status', 'Execution Note'
-  ];
-  
-  var tableData = trades.map(function(t) {
-    var ds = 'N/A';
-    if (t.date) {
-      var d = new Date(t.date);
-      if (!isNaN(d.getTime())) {
-        ds = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-      }
-    }
-    var pnlText = '-';
-    if (t.pnl) {
-      var pnlVal = parseFloat(t.pnl);
-      if (!isNaN(pnlVal)) {
-        pnlText = (pnlVal >= 0 ? '+' : '') + pnlVal.toFixed(2) + '%';
-      } else {
-        pnlText = t.pnl;
-      }
-    }
-    
-    return [
-      ds,
-      t.pair || '-',
-      t.dir || '-',
-      t.entry || '-',
-      t.sl || '-',
-      t.tp1 || '-',
-      t.tp2 || '-',
-      t.tp3 || '-',
-      t.risk || '1R',
-      t.rr ? t.rr + 'R' : '-',
-      pnlText,
-      t.status || '-',
-      t.note || ''
-    ];
-  });
-  
-  doc.autoTable({
-    startY: 61,
-    head: [headers],
-    body: tableData,
-    theme: 'grid',
-    headStyles: {
-      fillColor: [15, 23, 42],
-      textColor: [255, 255, 255],
-      fontStyle: 'bold',
-      fontSize: 8,
-      halign: 'center',
-      valign: 'middle'
-    },
-    bodyStyles: {
-      fontSize: 7.5,
-      textColor: [15, 23, 42],
-      valign: 'middle'
-    },
-    columnStyles: {
-      0: { halign: 'center', cellWidth: 16 }, // Date
-      1: { halign: 'center', cellWidth: 16, fontStyle: 'bold' }, // Pair
-      2: { halign: 'center', cellWidth: 12 }, // Dir
-      3: { halign: 'right', cellWidth: 16 }, // Entry
-      4: { halign: 'right', cellWidth: 16 }, // SL
-      5: { halign: 'right', cellWidth: 14 }, // TP1
-      6: { halign: 'right', cellWidth: 14 }, // TP2
-      7: { halign: 'right', cellWidth: 14 }, // TP3
-      8: { halign: 'center', cellWidth: 12 }, // Risk
-      9: { halign: 'center', cellWidth: 14, fontStyle: 'bold' }, // RR
-      10: { halign: 'center', cellWidth: 16 }, // Gain %
-      11: { halign: 'center', cellWidth: 16, fontStyle: 'bold' }, // Status
-      12: { halign: 'left' } // Note
-    },
-    didParseCell: function(data) {
-      if (data.section === 'body') {
-        // Style Direction
-        if (data.column.index === 2) {
-          var dir = data.cell.raw;
-          if (dir === 'LONG') {
-            data.cell.styles.textColor = cGreen;
-            data.cell.styles.fontStyle = 'bold';
-          } else if (dir === 'SHORT') {
-            data.cell.styles.textColor = cRed;
-            data.cell.styles.fontStyle = 'bold';
-          }
-        }
-        // Style RR
-        if (data.column.index === 9 && data.cell.raw !== '-') {
-          data.cell.styles.textColor = cGold;
-        }
-        // Style PnL Gain
-        if (data.column.index === 10) {
-          var text = data.cell.raw;
-          if (text && typeof text === 'string') {
-            if (text.charAt(0) === '+') {
-              data.cell.styles.textColor = cGreen;
-              data.cell.styles.fontStyle = 'bold';
-            } else if (text.charAt(0) === '-') {
-              data.cell.styles.textColor = cRed;
-              data.cell.styles.fontStyle = 'bold';
-            }
-          }
-        }
-        // Style Status badge column
-        if (data.column.index === 11) {
-          var status = data.cell.raw;
-          if (status === 'WIN') {
-            data.cell.styles.textColor = cGreen;
-          } else if (status === 'LOSS') {
-            data.cell.styles.textColor = cRed;
-          } else if (status === 'BE') {
-            data.cell.styles.textColor = cBlue;
-          }
-        }
-      }
-    },
-    margin: { left: 14, right: 14, bottom: 15 },
-    styles: {
-      font: 'Helvetica',
-      lineWidth: 0.1,
-      cellPadding: 2
-    },
-    // Draw page numbers at the bottom of each page
-    didDrawPage: function(data) {
-      var str = 'Page ' + doc.internal.getNumberOfPages();
-      doc.setFont('Helvetica', 'normal');
-      doc.setFontSize(7.5);
-      doc.setTextColor(100, 116, 139);
-      doc.text(str, 283, doc.internal.pageSize.height - 8, { align: 'right' });
-      doc.text('TRIGGERXBT Signal Hub - Proprietary Trade Report', 14, doc.internal.pageSize.height - 8);
-    }
-  });
-  
-  // Save PDF
-  var filename = 'triggerxbt_performance_report_' + monthText.toLowerCase().replace(/ /g, '_') + '_' + new Date().toISOString().slice(0, 10) + '.pdf';
-  doc.save(filename);
-  toast('PDF report exported successfully!', 'ok');
+
+  if (!dayTrades.length) return;
+
+  var parts = dateKey.split('-');
+  var dObj = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+  var label = dObj.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+
+  var netRR = dayTrades.reduce(function(acc, t) {
+    var v = parseFloat(t.rr);
+    return acc + (!isNaN(v) && t.status !== 'OPEN' ? v : 0);
+  }, 0);
+
+  document.getElementById('detailModalTitle').innerHTML =
+    escHtml(label) + ' <span class="badge ' + (netRR >= 0 ? 'b-win' : 'b-loss') + '" style="margin-left:8px;">' +
+    (netRR >= 0 ? '+' : '') + netRR.toFixed(2) + 'R</span>';
+
+  var rows = dayTrades.map(function(t) {
+    var dc = t.dir === 'LONG' ? 'long' : 'short';
+    var bc = t.status === 'WIN' ? 'b-win' : t.status === 'LOSS' ? 'b-loss' : t.status === 'BE' ? 'b-be' : 'b-open';
+    var rrNum = parseFloat(t.rr);
+    var rrTxt = !isNaN(rrNum) ? ((rrNum >= 0 ? '+' : '') + rrNum.toFixed(2) + 'R') : '-';
+    return '<div class="open-card" style="margin-bottom:10px;">' +
+      '<div class="open-card-top">' +
+        '<div class="open-card-pair">' + escHtml(t.pair) + ' <span class="dir-badge ' + dc + '">' + escHtml(t.dir) + '</span></div>' +
+        '<span class="badge ' + bc + '">' + escHtml(t.status) + ' (' + rrTxt + ')</span>' +
+      '</div>' +
+      '<div style="font-size:12px; color:var(--text-sec);">' +
+        (t.setup ? ('Setup: <strong>' + escHtml(t.setup) + '</strong> &bull; ') : '') +
+        'Entry: <span class="mono">' + escHtml(t.entry) + '</span> &bull; SL: <span class="mono">' + escHtml(t.sl || '-') + '</span>' +
+      '</div>' +
+      (t.note ? '<div style="font-size:12px;color:var(--text-muted);">' + escHtml(t.note) + '</div>' : '') +
+      '<div class="open-card-actions">' +
+        '<button type="button" class="act-btn primary" onclick="openDetailModal(' + JSON.stringify(t.id) + ')">Inspect</button>' +
+        '<button type="button" class="act-btn" onclick="closeModal(\'detailModal\'); openAddTradeModal(' + JSON.stringify(t.id) + ');">Edit</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  document.getElementById('detailModalBody').innerHTML = rows;
+  openModal('detailModal');
 }
+
+// Clipboard Ctrl+V screenshot paste handler inside Add/Edit Trade Modal
+window.addEventListener('paste', function(e) {
+  var modal = document.getElementById('addTradeModal');
+  if (!modal || !modal.classList.contains('open')) return;
+
+  var items = (e.clipboardData && e.clipboardData.items) ? e.clipboardData.items : [];
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].type && items[i].type.indexOf('image') !== -1) {
+      var file = items[i].getAsFile();
+      if (!file) continue;
+      e.preventDefault();
+      var slot = S.activePasteSlot || 'before';
+      compressChartImage(file, function(dataUrl) {
+        if (slot === 'before') {
+          S.formBeforeImg = dataUrl;
+          showChartImgPreview('before', dataUrl);
+          setPasteSlot('after');
+          toast('Chart pasted into Before slot!', 'ok');
+        } else {
+          S.formAfterImg = dataUrl;
+          showChartImgPreview('after', dataUrl);
+          toast('Chart pasted into After slot!', 'ok');
+        }
+      });
+      break;
+    }
+  }
+});
