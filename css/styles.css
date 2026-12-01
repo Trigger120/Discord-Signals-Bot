@@ -282,6 +282,90 @@ html, body {
   letter-spacing: 0.12em;
 }
 
+.market-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+
+.mkt-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-sec);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.mkt-btn:hover { color: var(--text); }
+
+.mkt-btn.active[data-market="CRYPTO"] {
+  background: var(--green-dim);
+  color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green-border);
+}
+
+.mkt-btn.active[data-market="FOREX"] {
+  background: var(--sky-dim);
+  color: var(--sky);
+  box-shadow: inset 0 0 0 1px var(--sky-border);
+}
+
+.mkt-btn.active[data-market="ALL"] {
+  background: var(--amber-dim);
+  color: var(--amber);
+  box-shadow: inset 0 0 0 1px var(--amber-border);
+}
+
+.form-market-toggle {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.fm-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.fm-btn.active {
+  background: var(--bg-hover);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.mkt-tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+.mkt-tag.crypto { background: var(--green-dim); color: var(--green); }
+.mkt-tag.forex { background: var(--sky-dim); color: var(--sky); }
+
 .nav {
   display: flex;
   align-items: center;

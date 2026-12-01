@@ -48,7 +48,13 @@ var DEFAULT_SETTINGS = {
   pngShowDD: true,
   pngShowCalendar: true,
   pngShowTop3: false,
-  pngShowTop: true
+  pngShowTop: true,
+  activeMarket: 'CRYPTO'
+};
+
+var MARKET_PAIRS = {
+  CRYPTO: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'AVAXUSDT', 'SUIUSDT'],
+  FOREX: ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'GBPJPY', 'EURJPY', 'AUDUSD', 'USDCAD', 'XAGUSD', 'NAS100', 'US30']
 };
 
 // Global Application State Namespace
@@ -56,6 +62,7 @@ window.S = {
   trades: [],
   settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
   legacyCloudExtra: {},
+  activeMarket: 'CRYPTO',
 
   // Journal filter & sort state
   jFilter: 'ALL',
@@ -87,6 +94,7 @@ function normalizeTrade(raw) {
   var t = Object.assign({}, raw);
 
   t.id = t.id || Date.now() + Math.floor(Math.random() * 1000);
+  t.market = (t.market === 'FOREX' || t.market === 'CRYPTO') ? t.market : 'CRYPTO';
   t.date = t.date || new Date().toISOString();
   t.pair = String(t.pair || 'UNKNOWN').toUpperCase();
   t.dir = t.dir === 'SHORT' ? 'SHORT' : 'LONG';
@@ -395,8 +403,46 @@ function toast(msg, type) {
   t.dataset.timeoutId = String(id);
 }
 
+// Market workspace switching & scoped trade retrieval
+function getMarketTrades() {
+  if (S.activeMarket === 'ALL') return S.trades.slice();
+  return S.trades.filter(function(t) {
+    return (t.market || 'CRYPTO') === S.activeMarket;
+  });
+}
+
+function getMarketLabel() {
+  if (S.activeMarket === 'FOREX') return 'FOREX';
+  if (S.activeMarket === 'ALL') return 'COMBINED';
+  return 'CRYPTO';
+}
+
+function updateMarketHeaderUI() {
+  document.querySelectorAll('.mkt-btn').forEach(function(b) {
+    b.classList.toggle('active', b.dataset.market === S.activeMarket);
+  });
+  var sub = document.getElementById('brandMarketSub');
+  if (sub) {
+    sub.textContent = S.activeMarket === 'FOREX' ? 'FOREX JOURNAL' :
+                      S.activeMarket === 'ALL' ? 'COMBINED JOURNAL' : 'CRYPTO JOURNAL';
+    sub.style.color = S.activeMarket === 'FOREX' ? 'var(--sky)' :
+                      S.activeMarket === 'ALL' ? 'var(--amber)' : 'var(--green)';
+  }
+}
+
+function setMarket(market) {
+  if (['CRYPTO', 'FOREX', 'ALL'].indexOf(market) === -1) return;
+  S.activeMarket = market;
+  S.settings.activeMarket = market;
+  localStorage.setItem('txbt_active_market', market);
+  localStorage.setItem('txbt_settings', JSON.stringify(S.settings));
+  updateMarketHeaderUI();
+  refreshAllViews();
+}
+
 // Refresh all primary views after data load or sync
 function refreshAllViews() {
+  updateMarketHeaderUI();
   if (typeof populateMonths === 'function') populateMonths();
   if (typeof renderJournal === 'function') renderJournal();
   if (typeof renderDashboard === 'function') renderDashboard();
@@ -423,6 +469,9 @@ function loadData() {
   } catch (e) {
     S.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
   }
+
+  var savedMkt = localStorage.getItem('txbt_active_market') || S.settings.activeMarket || 'CRYPTO';
+  S.activeMarket = ['CRYPTO', 'FOREX', 'ALL'].indexOf(savedMkt) !== -1 ? savedMkt : 'CRYPTO';
 
   if (typeof initTradeFormChips === 'function') initTradeFormChips();
   refreshAllViews();

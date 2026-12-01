@@ -277,7 +277,7 @@ function renderDashboard() {
   }
 
   // Active Open Positions
-  var openList = S.trades.filter(function(t) { return t.status === 'OPEN'; });
+  var openList = getMarketTrades().filter(function(t) { return t.status === 'OPEN'; });
   var atContainer = document.getElementById('activeTrades');
   if (atContainer) {
     if (!openList.length) {
@@ -471,7 +471,7 @@ function buildMonthDailyMap(monthKey) {
   var mondayOffset = (firstDow + 6) % 7; // Mon=0..Sun=6
 
   var dayMap = {};
-  S.trades.forEach(function(t) {
+  getMarketTrades().forEach(function(t) {
     var d = new Date(t.date);
     if (isNaN(d.getTime())) return;
     if (d.getFullYear() !== year || d.getMonth() !== monthIdx) return;

@@ -55,8 +55,14 @@
           <div class="logo-icon">TX</div>
           <div>
             <div class="logo-text">TRIGGERXBT</div>
-            <div class="logo-sub">SIGNALS JOURNAL</div>
+            <div class="logo-sub" id="brandMarketSub">CRYPTO JOURNAL</div>
           </div>
+        </div>
+
+        <div class="market-switcher" role="group" aria-label="Market Switcher">
+          <button type="button" class="mkt-btn active" data-market="CRYPTO" onclick="setMarket('CRYPTO')">Crypto</button>
+          <button type="button" class="mkt-btn" data-market="FOREX" onclick="setMarket('FOREX')">Forex</button>
+          <button type="button" class="mkt-btn" data-market="ALL" onclick="setMarket('ALL')">All</button>
         </div>
 
         <nav class="nav" role="tablist">
@@ -531,21 +537,18 @@
 
         <!-- Section 1: Instrument & Context -->
         <div class="form-section">
-          <div class="section-hdr"><span>01</span> Market &amp; Context</div>
+          <div class="section-hdr">
+            <span>01</span> Market &amp; Context
+            <div class="form-market-toggle">
+              <button type="button" class="fm-btn active" id="mMarketCrypto" onclick="setFormMarket('CRYPTO')">Crypto</button>
+              <button type="button" class="fm-btn" id="mMarketForex" onclick="setFormMarket('FOREX')">Forex</button>
+            </div>
+            <input type="hidden" id="mMarket" value="CRYPTO">
+          </div>
 
           <div class="field">
             <label>Quick Pair Select</label>
-            <div class="chip-grid" id="pairPresetChips">
-              <button type="button" class="chip active" onclick="pickPairChip(this, 'XAUUSD')">XAUUSD</button>
-              <button type="button" class="chip" onclick="pickPairChip(this, 'BTCUSDT')">BTCUSDT</button>
-              <button type="button" class="chip" onclick="pickPairChip(this, 'ETHUSDT')">ETHUSDT</button>
-              <button type="button" class="chip" onclick="pickPairChip(this, 'SOLUSDT')">SOLUSDT</button>
-              <button type="button" class="chip" onclick="pickPairChip(this, 'EURUSD')">EURUSD</button>
-              <button type="button" class="chip" onclick="pickPairChip(this, 'GBPUSD')">GBPUSD</button>
-              <button type="button" class="chip" onclick="pickPairChip(this, 'NAS100')">NAS100</button>
-              <button type="button" class="chip" onclick="pickPairChip(this, 'US30')">US30</button>
-              <button type="button" class="chip" onclick="pickPairChip(this, 'XAGUSD')">XAGUSD</button>
-            </div>
+            <div class="chip-grid" id="pairPresetChips"></div>
           </div>
 
           <div class="g4">

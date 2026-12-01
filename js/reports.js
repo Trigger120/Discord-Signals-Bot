@@ -202,11 +202,28 @@ function renderReportStudio() {
   ctx.font = '600 13px "JetBrains Mono", monospace';
   ctx.fillText(tagline, pad + 72, hdrY + 48);
 
-  // Period Pill on Right
+  // Period & Market Pills on Right
   ctx.font = '700 16px "JetBrains Mono", monospace';
   var pillTxt = periodLabel;
   var pillW = ctx.measureText(pillTxt).width + 44;
   var pillX = W - pad - pillW;
+
+  var mktLabel = typeof getMarketLabel === 'function' ? getMarketLabel() : 'CRYPTO';
+  var mktW = ctx.measureText(mktLabel).width + 36;
+  var mktX = pillX - mktW - 12;
+
+  drawRoundRect(ctx, mktX, hdrY + 6, mktW, 42, 21);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+
+  ctx.fillStyle = '#e4e4e7';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(mktLabel, mktX + mktW / 2, hdrY + 28);
+
   drawRoundRect(ctx, pillX, hdrY + 6, pillW, 42, 21);
   ctx.fillStyle = T.soft;
   ctx.fill();
@@ -643,7 +660,8 @@ function downloadPerformancePNG() {
 
   var period = getSelectedPeriodLabel('reportMonth').toLowerCase().replace(/[^a-z0-9]+/g, '_');
   var handle = (S.settings.handle || 'triggerxbt').toLowerCase().replace(/[^a-z0-9]+/g, '_');
-  var filename = handle + '_performance_' + period + '.png';
+  var mktSlug = (typeof getMarketLabel === 'function' ? getMarketLabel() : 'crypto').toLowerCase();
+  var filename = handle + '_' + mktSlug + '_performance_' + period + '.png';
 
   var link = document.createElement('a');
   link.download = filename;
@@ -698,10 +716,12 @@ function exportPDF(selId) {
   doc.setFontSize(20);
   doc.text(handle, 14, 14);
 
+  var mktLabel = typeof getMarketLabel === 'function' ? getMarketLabel() : 'CRYPTO';
+
   doc.setFontSize(8.5);
   doc.setTextColor(cGreen[0], cGreen[1], cGreen[2]);
   doc.setFont('Helvetica', 'normal');
-  doc.text('TRADING PERFORMANCE JOURNAL & EXECUTION LEDGER', 14, 20);
+  doc.text(mktLabel + ' TRADING PERFORMANCE JOURNAL & EXECUTION LEDGER', 14, 20);
 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(10);
@@ -850,7 +870,8 @@ function exportPDF(selId) {
   });
 
   var slug = monthText.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-  doc.save(handle.toLowerCase() + '_journal_report_' + slug + '.pdf');
+  var mktSlugPdf = (typeof getMarketLabel === 'function' ? getMarketLabel() : 'crypto').toLowerCase();
+  doc.save(handle.toLowerCase() + '_' + mktSlugPdf + '_journal_report_' + slug + '.pdf');
   toast('Journal PDF exported!', 'ok');
 }
 
@@ -876,7 +897,7 @@ function exportCSV(selId) {
   };
 
   var headers = [
-    'ID', 'Entry Date', 'Exit Date', 'Pair', 'Direction', 'Session', 'Timeframe',
+    'ID', 'Market', 'Entry Date', 'Exit Date', 'Pair', 'Direction', 'Session', 'Timeframe',
     'Order Type', 'Condition', 'Setup', 'Entry Price', 'Stop Loss', 'TP1', 'TP2', 'TP3',
     'Exit Price', 'Risk', 'Net RR', 'Fees %', 'Gain %', 'Status', 'Result', 'Rating',
     'Confluences', 'Emotions', 'Mistakes', 'Pre-Trade Thesis', 'Post-Trade Notes',
@@ -887,6 +908,7 @@ function exportCSV(selId) {
   sorted.forEach(function(t) {
     rows.push([
       t.id,
+      t.market || 'CRYPTO',
       t.date,
       t.exitDate || '',
       t.pair,
@@ -925,8 +947,9 @@ function exportCSV(selId) {
   var a = document.createElement('a');
   var handle = (S.settings.handle || 'triggerxbt').toLowerCase().replace(/[^a-z0-9]+/g, '_');
   var slug = getSelectedPeriodLabel(sourceSel).toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  var mktSlugCsv = (typeof getMarketLabel === 'function' ? getMarketLabel() : 'crypto').toLowerCase();
   a.href = url;
-  a.download = handle + '_trades_' + slug + '.csv';
+  a.download = handle + '_' + mktSlugCsv + '_trades_' + slug + '.csv';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

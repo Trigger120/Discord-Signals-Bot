@@ -27,7 +27,8 @@ function formatFullDateTime(isoStr) {
 // Populate month dropdowns across Dashboard, Journal, and Reports
 function populateMonths() {
   var months = {};
-  S.trades.forEach(function(t) {
+  var marketTrades = getMarketTrades();
+  marketTrades.forEach(function(t) {
     var d = new Date(t.date);
     if (isNaN(d.getTime())) return;
     var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
@@ -62,11 +63,12 @@ function populateMonths() {
 }
 
 function getMonthTrades(selId) {
+  var marketTrades = getMarketTrades();
   var sel = document.getElementById(selId);
-  if (!sel || !sel.value || sel.value === 'ALL') return S.trades.slice();
+  if (!sel || !sel.value || sel.value === 'ALL') return marketTrades;
 
   var month = sel.value;
-  return S.trades.filter(function(t) {
+  return marketTrades.filter(function(t) {
     var d = new Date(t.date);
     if (isNaN(d.getTime())) return false;
     var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
@@ -331,6 +333,35 @@ function removeChartImg(slot, evt) {
   }
 }
 
+function renderPairPresetsForMarket(mkt, currentPair) {
+  var list = (typeof MARKET_PAIRS !== 'undefined' && MARKET_PAIRS[mkt]) ? MARKET_PAIRS[mkt] : MARKET_PAIRS.CRYPTO;
+  var box = document.getElementById('pairPresetChips');
+  if (!box) return;
+  box.innerHTML = list.map(function(p) {
+    var act = currentPair === p ? ' active' : '';
+    return '<button type="button" class="chip' + act + '" onclick="pickPairChip(this, \'' + p + '\')">' + p + '</button>';
+  }).join('');
+}
+
+function setFormMarket(mkt, keepExistingPair) {
+  var market = mkt === 'FOREX' ? 'FOREX' : 'CRYPTO';
+  var inp = document.getElementById('mMarket');
+  if (inp) inp.value = market;
+
+  var cBtn = document.getElementById('mMarketCrypto');
+  var fBtn = document.getElementById('mMarketForex');
+  if (cBtn) cBtn.classList.toggle('active', market === 'CRYPTO');
+  if (fBtn) fBtn.classList.toggle('active', market === 'FOREX');
+
+  var pairInput = document.getElementById('mPair');
+  if (!keepExistingPair && pairInput) {
+    pairInput.value = market === 'FOREX' ? 'XAUUSD' : 'BTCUSDT';
+    var sessEl = document.getElementById('mSession');
+    if (sessEl) sessEl.value = market === 'FOREX' ? 'New York' : 'Crypto 24/7';
+  }
+  renderPairPresetsForMarket(market, pairInput ? pairInput.value.trim().toUpperCase() : '');
+}
+
 // Open Add or Edit Trade Modal
 function openAddTradeModal(tradeId) {
   initTradeFormChips();
@@ -340,13 +371,17 @@ function openAddTradeModal(tradeId) {
   document.getElementById('tradeModalTitle').textContent = t ? 'Edit Trade — ' + t.pair : 'Log New Trade';
   document.getElementById('saveTradeBtn').textContent = t ? 'Update Trade' : 'Save Trade to Journal';
 
-  document.getElementById('mPair').value = t ? t.pair : 'XAUUSD';
-  onManualPairType(t ? t.pair : 'XAUUSD');
+  var defaultMkt = t ? (t.market || 'CRYPTO') : (S.activeMarket === 'FOREX' ? 'FOREX' : 'CRYPTO');
+  var defaultPair = t ? t.pair : (defaultMkt === 'FOREX' ? 'XAUUSD' : 'BTCUSDT');
+
+  document.getElementById('mPair').value = defaultPair;
+  setFormMarket(defaultMkt, true);
+  onManualPairType(defaultPair);
   setFormDir(t ? t.dir : 'LONG');
   document.getElementById('mDate').value = toLocalDateTimeInput(t ? t.date : null);
   document.getElementById('mExitDate').value = t && t.exitDate ? toLocalDateTimeInput(t.exitDate) : '';
 
-  document.getElementById('mSession').value = (t && t.session) ? t.session : 'New York';
+  document.getElementById('mSession').value = (t && t.session) ? t.session : (defaultMkt === 'FOREX' ? 'New York' : 'Crypto 24/7');
   document.getElementById('mTimeframe').value = (t && t.timeframe) ? t.timeframe : '15m';
   document.getElementById('mOrderType').value = (t && t.orderType) ? t.orderType : 'Market';
   document.getElementById('mCondition').value = (t && t.condition) ? t.condition : 'Trending';
@@ -456,6 +491,7 @@ function saveTradeForm() {
 
   var tradeObj = {
     id: editId ? (isNaN(Number(editId)) ? editId : Number(editId)) : Date.now(),
+    market: document.getElementById('mMarket') ? document.getElementById('mMarket').value : 'CRYPTO',
     date: dateInput ? new Date(dateInput).toISOString() : new Date().toISOString(),
     exitDate: exitDateInput ? new Date(exitDateInput).toISOString() : '',
     pair: pairVal,
@@ -635,11 +671,14 @@ function renderJournal() {
     var sessTf = [t.session, t.timeframe].filter(Boolean).join(' &bull; ') || '-';
     var stars = t.rating ? ('<span class="warn">' + '&#9733;'.repeat(t.rating) + '</span>') : '<span style="color:var(--text-muted)">-</span>';
     var hasChart = Boolean(t.beforeImg || t.afterImg || t.beforeUrl || t.afterUrl);
+    var mktTag = S.activeMarket === 'ALL'
+      ? '<span class="mkt-tag ' + ((t.market || 'CRYPTO') === 'FOREX' ? 'forex' : 'crypto') + '">' + escHtml(t.market || 'CRYPTO') + '</span>'
+      : '';
 
     return '<tr onclick="openDetailModal(' + JSON.stringify(t.id) + ')">' +
       '<td class="mono" style="color:var(--text-muted)">' + (i + 1) + '</td>' +
       '<td class="mono">' + ds + '</td>' +
-      '<td style="font-weight:700;">' + escHtml(t.pair) + (hasChart ? ' <span title="Has chart attachment" style="color:var(--sky);font-size:11px;">&#9635;</span>' : '') + '</td>' +
+      '<td style="font-weight:700;">' + escHtml(t.pair) + mktTag + (hasChart ? ' <span title="Has chart attachment" style="color:var(--sky);font-size:11px;">&#9635;</span>' : '') + '</td>' +
       '<td><span class="dir-badge ' + dc + '">' + escHtml(t.dir) + '</span></td>' +
       '<td style="color:var(--text-sec);font-size:11.5px;">' + sessTf + '</td>' +
       '<td>' + (t.setup ? '<span class="setup-pill">' + escHtml(t.setup) + '</span>' : '<span style="color:var(--text-muted)">-</span>') + '</td>' +
@@ -839,7 +878,7 @@ function deleteTrade(id, event) {
 
 // Open Day Summary Modal when clicking a calendar heatmap day
 function openDayModal(dateKey) {
-  var dayTrades = S.trades.filter(function(t) {
+  var dayTrades = getMarketTrades().filter(function(t) {
     var d = new Date(t.date);
     if (isNaN(d.getTime())) return false;
     var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
